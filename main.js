@@ -1,0 +1,259 @@
+const DISCORD = "onkyokurin";
+const ROBLOX = "https://www.roblox.com/users/394659448/profile";
+const TWITTER = "https://x.com/januaryihatefeb";
+
+const EMBLEMS = {
+  Discord: "M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z",
+  Roblox: "M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z",
+  Twitter: "M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"
+};
+
+const stage = document.getElementById("stage");
+const track = document.getElementById("track");
+const plate = document.querySelector(".plate");
+const icons = document.querySelector(".icons");
+const status = document.querySelector("[role=status]");
+const menu = [...document.querySelectorAll(".menu button")];
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+function short(value) {
+  const [size, unit] = value >= 1e9 ? [1e9, "B"] : value >= 1e6 ? [1e6, "M"] : [1e3, "K"];
+  const scaled = value / size;
+  const places = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
+  const factor = 10 ** places;
+  return `${Math.floor(scaled * factor) / factor}${unit}+`;
+}
+
+const rising = (text, order) => `<span class="cut"><span class="rise" style="--i:${order}">${text}</span></span>`;
+
+function letters(text) {
+  let order = 0;
+  const words = text.split(" ").map((word) =>
+    `<span class="word">${[...word].map((letter) => rising(letter, order++)).join("")}</span>`);
+  return `<span class="sr">${text}</span><span aria-hidden="true">${words.join(" ")}</span>`;
+}
+
+function rolling(text) {
+  const parts = [...text].map((letter, order) => {
+    if (!/\d/.test(letter)) return rising(letter, order);
+    const reel = Array.from({ length: 10 }, (_, digit) => `<span>${digit}</span>`).join("");
+    return `<span class="digit" style="--i:${order};--to:${letter}"><span class="hold">${letter}</span><span class="reel">${reel}</span></span>`;
+  });
+  return `<span class="sr">${text}</span><span class="reels" aria-hidden="true">${parts.join("")}</span>`;
+}
+
+const arrowShape = '<svg viewBox="0 0 12 12"><path d="M2.5 9.5l7-7M4 2.5h5.5V8"/></svg>';
+const arrow = `<span class="arrow" aria-hidden="true">${arrowShape}${arrowShape}</span>`;
+const label = (text) => `<span class="roll"><span>${text}</span><span aria-hidden="true">${text}</span></span>`;
+const link = (href, text, style) => `<a class="pill ${style}" href="${href}" target="_blank" rel="noopener">${label(text)}${arrow}</a>`;
+
+function openingSlide() {
+  const total = Object.values(STATS.games).reduce((sum, game) => sum + (game.visits || 0), 0);
+  const checked = new Date(`${STATS.checked}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const middle = (GAMES.length - 1) / 2;
+  const columns = GAMES.map((game, index) =>
+    `<button class="column" type="button" data-go="${index + 1}" style="--i:${Math.abs(index - middle)}" aria-label="${game.name}">
+      <span class="pane"><img src="art/${game.slug}.webp" alt=""></span><span class="tag">${game.name}</span>
+    </button>`).join("");
+  return `<section class="slide opening" aria-label="Opening">
+    <div class="columns">${columns}</div>
+    <div class="intro">
+      <h1>${letters("january")}</h1>
+      <div class="total">
+        <p class="number">${rolling(short(total))}</p>
+        <p class="note fade">Combined visits across games I've worked on<br>Checked ${checked}</p>
+      </div>
+    </div>
+  </section>`;
+}
+
+function gameSlide(game, index) {
+  const stat = STATS.games[game.universe] || {};
+  const figure = !game.place ? [letters("Not public"), "Contribution"]
+    : stat.visits ? [rolling(short(stat.visits)), "Visits"]
+    : stat.members ? [rolling(short(stat.members)), "Discord members"] : null;
+  const links = [
+    game.place && link(`https://www.roblox.com/games/${game.place}`, "View on Roblox", "solid"),
+    game.discord && link(`https://discord.gg/${game.discord}`, "Discord", game.place ? "quiet" : "solid")
+  ].filter(Boolean);
+  return `<section class="slide game" aria-label="${game.name}">
+    <div class="info">
+      <p class="count fade">${String(index + 1).padStart(2, "0")} <span>/ ${GAMES.length}</span></p>
+      <div class="title">
+        <h2>${letters(game.name)}</h2>
+        ${game.formerly ? `<p class="note fade">Formerly ${game.formerly}</p>` : ""}
+      </div>
+      <div class="facts">
+        <div class="rule"></div>
+        ${figure ? `<p class="number">${figure[0]}</p><p class="note fade">${figure[1]}</p>` : ""}
+        ${links.length ? `<div class="links fade">${links.join("")}</div>` : ""}
+      </div>
+    </div>
+  </section>`;
+}
+
+function contactSlide() {
+  const rows = [
+    ["Discord", `@${DISCORD}`, `<button class="pill solid" type="button" data-copy>${label("Copy username")}</button>`],
+    ["Roblox", "@Onkyokurin", link(ROBLOX, "Open profile", "quiet")],
+    ["Twitter", "@januaryihatefeb", link(TWITTER, "Open profile", "quiet")]
+  ];
+  const items = rows.map(([name, handle, action], order) =>
+    `<li style="--i:${order * 4}"><div class="rule"></div><p class="note fade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EMBLEMS[name]}"/></svg>${name}</p><p class="handle">${rising(handle, order * 4)}</p><div class="fade">${action}</div></li>`);
+  return `<section class="slide contact" aria-label="Contact"><h2>${letters("Get in touch")}</h2><ul>${items.join("")}</ul></section>`;
+}
+
+stage.innerHTML = openingSlide() + GAMES.map(gameSlide).join("") + contactSlide();
+const slides = [...stage.children];
+const last = slides.length - 1;
+track.innerHTML = "<div></div>".repeat(slides.length);
+icons.innerHTML = `${GAMES.map((game, index) =>
+  `<button type="button" data-go="${index + 1}" aria-label="${game.name}"><img src="icons/${game.slug}.webp" alt=""></button>`).join("")}<span class="marker"></span>`;
+const buttons = [...icons.querySelectorAll("button")];
+const marker = icons.querySelector(".marker");
+
+const sources = GAMES.map((game) => ({ art: `art/${game.slug}.webp`, haze: `art/${game.slug}-blur.webp` }));
+const openedAsFile = location.protocol === "file:";
+const scene = (!openedAsFile && createScene(document.getElementById("scene"), plate, sources, calm)) || createPlainScene(plate, sources);
+
+let active = -1;
+
+const position = () => scrollY / track.firstElementChild.offsetHeight;
+
+function mark(button, current) {
+  if (current) button.setAttribute("aria-current", "true");
+  else button.removeAttribute("aria-current");
+}
+
+function setActive(index) {
+  if (index === active) return;
+  const forward = index > active;
+  const leaving = slides[active];
+  const entering = slides[index];
+  active = index;
+
+  stage.style.setProperty("--way", forward ? 1 : -1);
+  slides.forEach((slide) => { if (slide !== leaving) slide.classList.remove("out"); });
+  if (leaving) {
+    leaving.classList.remove("on");
+    leaving.classList.add("out");
+  }
+  entering.classList.add("reset");
+  entering.getBoundingClientRect();
+  entering.classList.remove("reset");
+  entering.classList.add("on");
+
+  const inGames = index > 0 && index < last;
+  document.body.classList.toggle("in-games", inGames);
+  scene.show(inGames ? index - 1 : -1, forward);
+
+  const section = index === 0 ? 0 : index === last ? 2 : 1;
+  menu.forEach((button, at) => mark(button, at === section));
+  buttons.forEach((button, at) => mark(button, at === index - 1));
+  const current = buttons[index - 1];
+  if (current) {
+    marker.style.transform = `translateX(${current.offsetLeft}px)`;
+    icons.scrollLeft = current.offsetLeft - (icons.clientWidth - current.offsetWidth) / 2;
+  }
+}
+
+const follow = () => setActive(Math.min(Math.max(Math.round(position()), 0), last));
+
+function go(index) {
+  const target = Math.min(Math.max(index, 0), last);
+  scrollTo({ top: target * track.firstElementChild.offsetHeight, behavior: "instant" });
+  setActive(target);
+}
+
+const wheel = { push: 0, turnedAt: 0, turned: false, quiet: 0 };
+addEventListener("wheel", (event) => {
+  if (event.ctrlKey) return;
+  event.preventDefault();
+  clearTimeout(wheel.quiet);
+  wheel.quiet = setTimeout(() => {
+    wheel.turned = false;
+    wheel.push = 0;
+  }, 140);
+  const strength = event.deltaMode ? event.deltaY * 33 : event.deltaY;
+  if (wheel.turned && (event.timeStamp - wheel.turnedAt < 1100 || Math.abs(strength) < 40)) return;
+  if (wheel.turned) wheel.push = 0;
+  wheel.push += strength;
+  if (Math.abs(wheel.push) < 30) return;
+  go(active + Math.sign(wheel.push));
+  wheel.push = 0;
+  wheel.turned = true;
+  wheel.turnedAt = event.timeStamp;
+}, { passive: false });
+
+const row = document.querySelector(".columns");
+const columns = [...row.children];
+let lit = 0;
+setInterval(() => {
+  if (active !== 0 || document.hidden || calm.matches || row.matches(":hover, :focus-within")) return;
+  const visible = columns.filter((column) => column.offsetWidth > 0);
+  columns[lit].classList.remove("lit");
+  lit = (lit + 4) % visible.length;
+  columns[lit].classList.add("lit");
+}, 2600);
+row.addEventListener("pointerenter", () => columns[lit].classList.remove("lit"));
+
+function copyWithSelection() {
+  const field = document.createElement("textarea");
+  const focused = document.activeElement;
+  field.value = DISCORD;
+  field.className = "sr";
+  document.body.append(field);
+  field.focus({ preventScroll: true });
+  field.select();
+  const copied = document.execCommand("copy");
+  field.remove();
+  focused?.focus({ preventScroll: true });
+  return copied;
+}
+
+let restore;
+async function copyHandle(button) {
+  let copied = true;
+  try {
+    await navigator.clipboard.writeText(DISCORD);
+  } catch {
+    copied = copyWithSelection();
+  }
+  const [first, second] = button.querySelector(".roll").children;
+  second.textContent = copied ? "Copied" : "Copy failed";
+  button.classList.add("done");
+  status.textContent = copied ? `Copied ${DISCORD}` : `Copy failed. Discord: ${DISCORD}`;
+  clearTimeout(restore);
+  restore = setTimeout(() => {
+    button.classList.remove("done");
+    second.textContent = first.textContent;
+  }, 1800);
+}
+
+document.addEventListener("click", (event) => {
+  const jump = event.target.closest("[data-go]");
+  if (jump) go(Number(jump.dataset.go));
+  const copy = event.target.closest("[data-copy]");
+  if (copy) copyHandle(copy);
+});
+
+const STEPS = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 };
+document.addEventListener("keydown", (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key in STEPS) go(active + STEPS[event.key]);
+  else if (event.key === "Home") go(0);
+  else if (event.key === "End") go(last);
+  else return;
+  event.preventDefault();
+});
+
+const fonts = Promise.race([document.fonts.ready, new Promise((done) => setTimeout(done, 1200))]);
+fonts.then(() => {
+  scene.resize();
+  follow();
+  addEventListener("scroll", follow, { passive: true });
+  addEventListener("resize", () => {
+    scene.resize();
+    go(active);
+  });
+});
