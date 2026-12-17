@@ -28,25 +28,45 @@ vec2 cover(vec2 uv, float aspect) {
   return (uv - 0.5) * fit + 0.5;
 }
 
-vec3 scene(vec2 at) {
+float hash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float noise(vec2 p) {
+  vec2 cell = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x), mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+vec3 backdrop(vec2 at) {
   vec2 uv = at / size;
   vec3 back = pick(haze, (cover(uv, size.x / size.y) - 0.5) * 0.86 + 0.5 + pointer * 0.012).rgb;
   float light = dot(back, vec3(0.3, 0.59, 0.11));
   back = mix(vec3(light), back, 0.8) * 0.26;
   back *= 1.0 - 0.75 * smoothstep(0.2, 0.95, distance(uv, vec2(0.66, 0.45)));
-  vec3 color = GROUND + back * shown;
+  return GROUND + back * shown;
+}
 
-  vec2 local = (at - plate.xy) / plate.zw;
+float frame(vec2 at) {
   vec2 reach = abs(at - plate.xy - plate.zw * 0.5) - plate.zw * 0.5 + 4.0 * scale;
   float edge = length(max(reach, 0.0)) + min(max(reach.x, reach.y), 0.0) - 4.0 * scale;
-  float inside = (1.0 - smoothstep(-0.75, 0.75, edge)) * shown;
-  if (inside > 0.0) {
-    float settle = 1.0 - progress;
-    float zoom = 0.975 - 0.18 * settle * settle + 0.006 * sin(time * 0.21);
-    vec2 drift = vec2(sin(time * 0.17), cos(time * 0.13)) * 0.006 + pointer * 0.014;
-    vec3 image = pick(art, cover((local - 0.5) * zoom + 0.5 + drift, plate.z / plate.w)).rgb;
-    color = mix(color, image, inside);
-  }
+  return 1.0 - smoothstep(-0.75, 0.75, edge);
+}
+
+vec3 picture(vec2 at) {
+  float settle = 1.0 - progress;
+  float zoom = 0.975 - 0.18 * settle * settle + 0.006 * sin(time * 0.21);
+  vec2 drift = vec2(sin(time * 0.17), cos(time * 0.13)) * 0.006 + pointer * 0.014;
+  return pick(art, cover(((at - plate.xy) / plate.zw - 0.5) * zoom + 0.5 + drift, plate.z / plate.w)).rgb;
+}
+
+vec3 scene(vec2 at) {
+  vec3 color = backdrop(at);
+  float inside = frame(at) * shown;
+  if (inside > 0.0) color = mix(color, picture(at), inside);
   return color;
 }
 
@@ -60,6 +80,103 @@ void main() {
   finish(scene(vec2(gl_FragCoord.x, size.y - gl_FragCoord.y)));
 }`;
 
+const PAINT = `${SCENE}
+uniform sampler2D before;
+uniform float wipe;
+
+const vec3 INK = vec3(0.72, 0.09, 0.13);
+
+float brush(vec2 uv, float amount) {
+  float slant = uv.y + (uv.x - 0.5) * 0.13;
+  float painted = 0.0;
+  for (int index = 0; index < 5; index++) {
+    float stroke = float(index);
+    float along = mod(stroke, 2.0) < 0.5 ? uv.x : 1.0 - uv.x;
+    float across = (slant + (noise(vec2(uv.x * 2.6 + stroke * 7.0, stroke)) - 0.5) * 0.07 - (stroke + 0.5) / 5.0) * 5.0;
+    if (abs(across) > 1.1) continue;
+    float start = clamp((amount - stroke * 0.11) / 0.46, 0.0, 1.0);
+    float bristle = noise(vec2(across * 15.0 + stroke * 11.0, along * 2.2));
+    float hair = noise(vec2(across * 46.0 + stroke * 5.0, along * 5.0));
+    float lead = start * start * (3.0 - 2.0 * start) * 1.75 - 0.14 - along - bristle * 0.24 - across * across * 0.16;
+    float body = smoothstep(0.0, 0.03, lead) * smoothstep(-0.05 - bristle * 0.03, -0.02 - bristle * 0.03, along) * smoothstep(1.05 + hair * 0.03, 1.02 + hair * 0.03, along);
+    float side = smoothstep(0.80, 0.70, abs(across) + (hair - 0.5) * 0.22);
+    float wet = smoothstep(0.34, 0.46, hair * 0.55 + bristle * 0.45 + lead * 1.1);
+    painted = max(painted, body * side * wet);
+  }
+  return painted;
+}
+
+void main() {
+  vec2 at = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
+  vec2 uv = (at - plate.xy) / plate.zw;
+  vec3 old = pick(before, gl_FragCoord.xy / size).rgb;
+  vec3 color = mix(old, backdrop(at), smoothstep(0.0, 0.6, progress));
+  vec2 past = abs(uv - 0.5);
+  if (max(past.x, past.y) < 0.62) {
+    if (shown > 0.5) {
+      float settled = smoothstep(0.74, 0.97, progress);
+      float ink = brush(uv, progress * 1.08);
+      float reveal = brush(uv, progress * 1.08 - 0.13);
+      color = mix(color, INK * (0.62 + 0.6 * noise(uv * vec2(6.0, 70.0))), ink * (1.0 - settled));
+      color = mix(color, picture(at), mix(reveal, frame(at), settled));
+    } else if (wipe > 0.5) {
+      color = mix(color, old, frame(at) * (1.0 - max(brush(uv, progress * 1.15), smoothstep(0.55, 1.0, progress))));
+    }
+  }
+  finish(color);
+}`;
+
+const DUSK = `${SCENE}
+uniform sampler2D before;
+
+float layers(vec2 p) {
+  return noise(p) * 0.55 + noise(p * 2.1 + 5.0) * 0.28 + noise(p * 4.7 + 11.0) * 0.17;
+}
+
+float ridge(float x, float seed) {
+  float tall = 1.0 - abs(2.0 * noise(vec2(x, seed)) - 1.0);
+  float mid = 1.0 - abs(2.0 * noise(vec2(x * 2.3 + 4.0, seed + 3.0)) - 1.0);
+  float rough = noise(vec2(x * 9.0, seed + 7.0)) * 0.6 + noise(vec2(x * 27.0, seed + 9.0)) * 0.28 + noise(vec2(x * 80.0, seed + 13.0)) * 0.12;
+  return tall * 0.58 + mid * 0.27 + rough * 0.15;
+}
+
+void main() {
+  vec2 at = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
+  vec2 uv = at / size;
+  float aspect = size.x / size.y;
+  float x = (uv.x - 0.5) * aspect;
+  float narrow = smoothstep(1.1, 0.7, aspect);
+
+  vec3 color = mix(vec3(0.034, 0.034, 0.044), vec3(0.25, 0.045, 0.055), smoothstep(0.02, 0.66, uv.y));
+  color *= 0.9 + 0.2 * layers(vec2(x * 1.3 - time * 0.008, uv.y * 4.0));
+
+  vec2 sun = vec2(mix(0.275, 0.22, narrow) * aspect, mix(0.335, 0.40, narrow)) + pointer * vec2(-0.010, -0.006);
+  float radius = mix(0.185, 0.115, narrow);
+  float away = length(vec2(x, uv.y) - sun);
+  color += vec3(0.52, 0.07, 0.06) * exp(-max(away - radius, 0.0) * 5.2) * 0.62;
+  float disc = smoothstep(radius + 0.0022, radius - 0.0022, away + (noise(vec2(x, uv.y) * 260.0) - 0.5) * 0.0016);
+  vec3 fire = mix(vec3(0.98, 0.33, 0.22), vec3(0.70, 0.06, 0.10), smoothstep(sun.y - radius, sun.y + radius, uv.y));
+  fire *= 0.93 + 0.14 * noise(vec2(x * 9.0, uv.y * 130.0));
+  color = mix(color, fire, disc);
+  float veil = smoothstep(0.52, 0.80, layers(vec2(x * 1.5 - time * 0.022, uv.y * 13.0)));
+  color = mix(color, vec3(0.20, 0.045, 0.058), veil * 0.62 * smoothstep(sun.y - radius * 0.5, sun.y + radius, uv.y));
+
+  for (int index = 0; index < 4; index++) {
+    float depth = float(index);
+    float crest = 0.60 + depth * 0.115 - ridge(x * (1.5 + depth * 0.35) + depth * 13.7 + pointer.x * 0.018 * (depth + 1.0), depth * 5.0 + 2.0) * (0.27 - depth * 0.028);
+    float below = uv.y - crest;
+    if (below < -0.004) continue;
+    vec3 stone = mix(vec3(0.150, 0.040, 0.050), vec3(0.030, 0.027, 0.034), depth / 3.0);
+    float fog = smoothstep(0.02, 0.19, below) * (0.35 + 0.85 * layers(vec2(x * 1.7 - time * (0.014 + depth * 0.007) + depth * 9.0, uv.y * 6.5)));
+    stone = mix(stone, vec3(0.185, 0.052, 0.062), clamp(fog, 0.0, 1.0) * (0.72 - depth * 0.19));
+    stone *= 0.9 + 0.2 * noise(vec2(x * 22.0, uv.y * 60.0 + depth * 17.0));
+    color = mix(color, stone, smoothstep(0.0, 0.0028, below));
+  }
+
+  color *= 1.0 - 0.45 * smoothstep(0.55, 1.15, length((uv - vec2(0.56, 0.48)) * vec2(1.15, 1.0)) * 1.35);
+  finish(mix(pick(before, gl_FragCoord.xy / size).rgb, color, smoothstep(0.0, 1.0, progress)));
+}`;
+
 const SHATTER = `${SCENE}
 uniform sampler2D before;
 uniform float calm;
@@ -68,12 +185,6 @@ uniform vec2 origin;
 const vec3 ICE = vec3(0.78, 0.89, 0.97);
 const mat2 SKEW = mat2(0.94, -0.66, 0.34, 1.76) * 0.80;
 const mat2 UNSKEW = mat2(1.76, 0.66, -0.34, 0.94) / (1.8788 * 0.80);
-
-float hash(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
 
 vec2 site(vec2 id) {
   return id + 0.06 + 0.88 * vec2(hash(id), hash(id + 17.3));
@@ -106,13 +217,6 @@ float edge(vec2 p, vec4 found) {
     }
   }
   return near;
-}
-
-float noise(vec2 p) {
-  vec2 cell = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x), mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
 }
 
 vec3 prism(float phase) {
@@ -223,11 +327,11 @@ void main() {
 }`;
 
 const IDLE = 15;
-const SCREEN = 1150;
+const ARRIVAL = 1700;
+const DEPARTURE = 900;
+const SUNSET = -2;
 
 const ease = (x) => 1 - (1 - x) ** 1.7;
-const part = (x, from, to) => Math.min(Math.max((x - from) / (to - from), 0), 1);
-const glide = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 
 function createScene(canvas, plate, sources, calm) {
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "high-performance" });
@@ -252,7 +356,7 @@ function createScene(canvas, plate, sources, calm) {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
     gl.useProgram(program);
     const at = {};
-    for (const name of ["size", "plate", "art", "haze", "before", "shown", "progress", "time", "scale", "calm", "pointer", "origin"]) {
+    for (const name of ["size", "plate", "art", "haze", "before", "shown", "progress", "time", "scale", "calm", "pointer", "origin", "wipe"]) {
       at[name] = gl.getUniformLocation(program, name);
     }
     gl.uniform1i(at.art, 0);
@@ -263,7 +367,9 @@ function createScene(canvas, plate, sources, calm) {
 
   const still = build(STILL);
   const shatter = build(SHATTER);
-  if (!still || !shatter) return null;
+  const paint = build(PAINT);
+  const dusk = build(DUSK);
+  if (!still || !shatter || !paint || !dusk) return null;
 
   function texture() {
     const made = gl.createTexture();
@@ -277,7 +383,7 @@ function createScene(canvas, plate, sources, calm) {
   }
 
   function load(url, made = texture()) {
-    fetch(url)
+    fetch(url, { priority: "low" })
       .then((response) => response.blob())
       .then((blob) => createImageBitmap(blob))
       .then((bitmap) => {
@@ -322,18 +428,11 @@ function createScene(canvas, plate, sources, calm) {
 
   let settled = setTimeout(() => sharpen(0), 2600);
 
-  function screen(open) {
-    const width = box[2] * glide(part(open, 0, 0.42));
-    const height = Math.max(box[3] * glide(part(open, 0.34, 1)), 3 * scale);
-    return [box[0] + (box[2] - width) / 2, box[1] + (box[3] - height) / 2, Math.max(width, 1), height];
-  }
-
   function draw(now) {
     const progress = Math.min((now - started) / length, 1);
-    const closing = !glass && current < 0 && progress < 1;
-    const item = items[closing ? left : current];
-    const open = glass ? 1 : closing ? 1 - progress : progress;
-    const { program, at } = glass && progress < 1 ? shatter : still;
+    const item = items[current];
+    const change = glass ? shatter : paint;
+    const { program, at } = current === SUNSET ? dusk : progress < 1 ? change : still;
     gl.useProgram(program);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, item ? item.art : blank);
@@ -342,9 +441,10 @@ function createScene(canvas, plate, sources, calm) {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, before);
     gl.uniform2f(at.size, canvas.width, canvas.height);
-    gl.uniform4f(at.plate, ...(open < 1 ? screen(open) : box));
-    gl.uniform1f(at.shown, item ? part(open, 0, 0.3) : 0);
-    gl.uniform1f(at.progress, ease(progress));
+    gl.uniform4f(at.plate, ...box);
+    gl.uniform1f(at.shown, item ? 1 : 0);
+    gl.uniform1f(at.wipe, left >= 0 ? 1 : 0);
+    gl.uniform1f(at.progress, glass ? ease(progress) : progress);
     gl.uniform1f(at.time, calm.matches ? 0 : now / 1000);
     gl.uniform1f(at.scale, scale);
     gl.uniform1f(at.calm, calm.matches ? 1 : 0);
@@ -375,7 +475,7 @@ function createScene(canvas, plate, sources, calm) {
     left = current;
     current = index;
     started = now;
-    length = calm.matches ? 300 : quick ? 420 : !glass ? SCREEN : 1500;
+    length = calm.matches ? 300 : quick ? 420 : glass ? 1500 : index >= 0 ? ARRIVAL : DEPARTURE;
     sharpen(index);
     clearTimeout(settled);
     settled = setTimeout(() => {
@@ -392,8 +492,10 @@ function createScene(canvas, plate, sources, calm) {
   }, { passive: true });
 
   resize();
-  gl.useProgram(shatter.program);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  for (const { program } of [shatter, paint, dusk]) {
+    gl.useProgram(program);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
   requestAnimationFrame(frame);
   return { show, resize };
 }

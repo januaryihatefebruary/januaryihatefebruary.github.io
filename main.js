@@ -4,10 +4,10 @@ const WORK = "https://discord.gg/7K6yVBMPuq";
 const DISCORD_ID = "1187841076992680068";
 const PRESENCE = { online: "Online", idle: "Idle", dnd: "Busy", offline: "Offline" };
 const SKILLS = [
-  { name: "Rigging", time: "2 years", detail: "Characters, creatures and props, set up to move cleanly and ready to animate." },
-  { name: "Modeling", time: "1.5 years", detail: "Characters, creatures and props, kept light enough to run well in game." },
-  { name: "Building", time: "1 year", detail: "Maps and environments, from the first layout to the finished detail." },
-  { name: "Engineering", time: "4 years", detail: "Started in high school. Planning, solving problems and making parts fit." }
+  { name: "Rigging", time: "2 years", detail: "Custom rigs, built from scratch in Blender and set up for Roblox. I place the joints and bones, paint the weights so nothing tears or collapses when it bends, and add IK controls so animators can pose quickly. I also rig weapons, cloth and moving parts, and fit them to R6 characters with Motor6Ds." },
+  { name: "Modeling", time: "1.5 years", detail: "Weapons and stylized assets. I start from a concept or reference, block out a strong silhouette, then refine the shapes while keeping the topology clean and the triangle count low. Each piece is unwrapped for texturing and made to read clearly in game, even from a distance." },
+  { name: "Building", time: "1 year", detail: "Maps & environments. I block out the layout first so the space plays well, then build it up with terrain, structures, props and lighting until it has its own mood. I keep everything organised and light, so the map still runs smoothly on weaker devices." },
+  { name: "Engineering", time: "4 years", detail: "College-level engineering classes, taken in high school. I plan each project out, write a design proposal for it, then model the parts in Fusion 360 to check how they fit and work together before anything is final. I bring that same planning to the games I work on." }
 ];
 const FIRST_GAME = 2;
 const TWITTER = "https://x.com/januaryihatefeb";
@@ -66,7 +66,7 @@ function openingSlide() {
   const middle = (GAMES.length - 1) / 2;
   const columns = GAMES.map((game, index) =>
     `<button class="column" type="button" data-go="${index + FIRST_GAME}" style="--i:${Math.abs(index - middle)}" aria-label="${game.name}">
-      <span class="pane"><img src="art/${game.slug}.webp" alt=""><img class="colour" src="art/${game.slug}.webp" alt=""></span><span class="tag">${game.name}</span>
+      <span class="pane"><img fetchpriority="high" src="art/${game.slug}.webp" alt=""><img class="colour" src="art/${game.slug}.webp" alt=""></span><span class="tag">${game.name}</span>
     </button>`).join("");
   return `<section class="slide opening" aria-label="Opening">
     <div class="columns">${columns}</div>
@@ -107,7 +107,13 @@ function gameSlide(game) {
 
 function aboutSlide() {
   const skills = SKILLS.map(({ name, time, detail }, order) =>
-    `<li style="--i:${order * 5}"><div class="rule"></div><p class="skill">${rising(name, order * 5)}</p><p class="note fade">${time}</p><p class="detail fade">${detail}</p></li>`);
+    `<li style="--i:${order * 5}">
+      <div class="rule"></div>
+      <h3><button class="tab" type="button" aria-expanded="false" aria-controls="skill-${order}">
+        <span class="skill">${rising(name, order * 5)}</span><span class="note fade">${time}</span><span class="sign fade" aria-hidden="true"></span>
+      </button></h3>
+      <div class="body" id="skill-${order}" inert><div class="fade"><p>${detail}</p></div></div>
+    </li>`);
   return `<section class="slide about" aria-label="About me">
     <div class="story">
       <h2>${letters("About me")}</h2>
@@ -185,7 +191,7 @@ function setActive(index) {
   const game = index - FIRST_GAME;
   const inGames = game in GAMES;
   document.body.classList.toggle("in-games", inGames);
-  scene.show(inGames ? game : -1, forward, quick);
+  scene.show(inGames ? game : index === last ? SUNSET : -1, forward, quick);
   film.show(game, forward);
 
   const section = inGames ? 2 : index === last ? 3 : index;
@@ -291,6 +297,22 @@ async function copyHandle(button) {
     second.textContent = first.textContent;
   }, 1800);
 }
+
+const about = document.querySelector(".about");
+const tabs = [...about.querySelectorAll(".tab")];
+
+function openTab(chosen) {
+  for (const tab of tabs) {
+    const open = tab === chosen && tab.getAttribute("aria-expanded") !== "true";
+    tab.setAttribute("aria-expanded", String(open));
+    tab.closest("li").classList.toggle("open", open);
+    document.getElementById(tab.getAttribute("aria-controls")).inert = !open;
+  }
+  about.classList.toggle("reading", tabs.some((tab) => tab.getAttribute("aria-expanded") === "true"));
+}
+
+tabs.forEach((tab) => tab.addEventListener("click", () => openTab(tab)));
+if (matchMedia("(min-width: 761px) and (min-height: 521px) and (min-aspect-ratio: 1)").matches) openTab(tabs[0]);
 
 document.addEventListener("click", (event) => {
   const jump = event.target.closest("[data-go]");
