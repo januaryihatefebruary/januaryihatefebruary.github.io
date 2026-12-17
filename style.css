@@ -19,7 +19,7 @@
 
 html { background: var(--ground); scroll-snap-type: y mandatory; scrollbar-width: none; }
 html::-webkit-scrollbar { display: none; }
-body { color: var(--ink); font: 400 14px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+body { touch-action: pan-y; color: var(--ink); font: 400 14px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
 
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
@@ -46,7 +46,13 @@ textarea.sr { position: fixed; top: 0; }
 .sound svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .sound path:first-child { fill: currentColor; }
 .sound[aria-pressed="true"] .cross, .sound[aria-pressed="false"] .waves { display: none; }
-.in-games .sound { pointer-events: auto; }
+.in-games .sound, .in-games .flip button { pointer-events: auto; }
+.flip { position: absolute; z-index: 1; left: 12px; bottom: 12px; display: flex; gap: 6px; }
+.flip button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgb(10 11 13 / .66); box-shadow: inset 0 0 0 1px rgb(237 240 242 / .2); transition: background .4s, box-shadow .4s; }
+.flip button:hover { background: rgb(10 11 13 / .88); box-shadow: inset 0 0 0 1px var(--ink); }
+.flip button:focus-visible { outline-offset: -3px; }
+.flip svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .5s var(--ease); }
+.flip button:active svg { transform: scale(.8); }
 .film.on { opacity: 1; transform: scale(var(--zoom)); }
 .plate img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.12); transition: opacity .9s, transform 1.6s var(--ease); }
 .plate img.on { opacity: 1; transform: none; }
@@ -128,6 +134,7 @@ h1 { font-size: min(14.5vw, 28vh); line-height: .9; letter-spacing: -.035em; mar
 
 .strip { position: fixed; z-index: 3; inset: auto 0 0; padding: 0 var(--edge) 20px; opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
 .in-games .strip { opacity: 1; visibility: visible; transition: opacity .6s .25s; }
+.strip { touch-action: pan-x; }
 .icons { position: relative; display: flex; justify-content: space-between; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px 0 7px; }
 .icons::-webkit-scrollbar { display: none; }
 .icons button { flex: none; width: var(--icon); height: var(--icon); }

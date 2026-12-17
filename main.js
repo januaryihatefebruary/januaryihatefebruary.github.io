@@ -139,8 +139,18 @@ function contactSlide() {
 stage.innerHTML = openingSlide() + aboutSlide() + GAMES.map(gameSlide).join("") + contactSlide();
 const slides = [...stage.children];
 const last = slides.length - 1;
-menu.forEach((button, at) => { button.dataset.go = [0, 1, FIRST_GAME, last][at]; });
-track.innerHTML = "<div></div>".repeat(slides.length);
+const GAMES_SECTION = 2;
+let seen = FIRST_GAME;
+const sectionOf = (index) => index === last ? 3 : Math.min(index, GAMES_SECTION);
+const slideOf = (section) => [0, 1, seen, last][section];
+menu.forEach((button, at) => { button.dataset.section = at; });
+track.innerHTML = "<div></div>".repeat(menu.length);
+
+const flip = document.createElement("div");
+flip.className = "flip";
+flip.innerHTML = [[-1, "Previous game", "M14.5 5.5L8 12l6.5 6.5"], [1, "Next game", "M9.5 5.5L16 12l-6.5 6.5"]].map(([step, name, path]) =>
+  `<button type="button" data-step="${step}" aria-label="${name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`).join("");
+
 icons.innerHTML = `${GAMES.map((game, index) =>
   `<button type="button" data-go="${index + FIRST_GAME}" aria-label="${game.name}"><img src="icons/${game.slug}.webp" alt=""></button>`).join("")}<span class="marker"></span>`;
 const buttons = [...icons.querySelectorAll("button")];
@@ -155,6 +165,7 @@ const sources = GAMES.map((game) => ({ art: `art/${game.slug}.webp`, haze: `art/
 const openedAsFile = location.protocol === "file:";
 const scene = (!openedAsFile && createScene(document.getElementById("scene"), plate, sources, calm)) || createPlainScene(plate, sources);
 const film = createFilm(plate, GAMES.map((game) => game.clip), calm);
+plate.append(flip);
 
 let active = -1;
 let changed = -Infinity;
@@ -194,7 +205,8 @@ function setActive(index) {
   scene.show(inGames ? game : index === last ? SUNSET : -1, forward, quick);
   film.show(game, forward);
 
-  const section = inGames ? 2 : index === last ? 3 : index;
+  if (inGames) seen = index;
+  const section = sectionOf(index);
   menu.forEach((button, at) => mark(button, at === section));
   buttons.forEach((button, at) => mark(button, at === game));
   const current = buttons[game];
@@ -204,12 +216,21 @@ function setActive(index) {
   }
 }
 
-const follow = () => setActive(Math.min(Math.max(Math.round(position()), 0), last));
+function follow() {
+  const section = Math.min(Math.max(Math.round(position()), 0), menu.length - 1);
+  if (active < 0 || section !== sectionOf(active)) setActive(slideOf(section));
+}
 
 function go(index) {
   const target = Math.min(Math.max(index, 0), last);
-  scrollTo({ top: target * track.firstElementChild.offsetHeight, behavior: "instant" });
+  scrollTo({ top: sectionOf(target) * track.firstElementChild.offsetHeight, behavior: "instant" });
   setActive(target);
+}
+
+const goSection = (section) => go(slideOf(Math.min(Math.max(section, 0), menu.length - 1)));
+
+function flipGame(step) {
+  if (active - FIRST_GAME in GAMES) go(FIRST_GAME + (active - FIRST_GAME + step + GAMES.length) % GAMES.length);
 }
 
 const wheel = { push: 0, turnedAt: 0, turned: false, quiet: 0 };
@@ -221,13 +242,17 @@ addEventListener("wheel", (event) => {
     wheel.turned = false;
     wheel.push = 0;
   }, 140);
-  const strength = event.deltaMode ? event.deltaY * 33 : event.deltaY;
-  const notch = event.wheelDeltaY % 120 === 0 && Math.abs(strength) >= 80;
+  const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+  const delta = sideways ? event.deltaX : event.deltaY;
+  const strength = event.deltaMode ? delta * 33 : delta;
+  const notch = (sideways ? event.wheelDeltaX : event.wheelDeltaY) % 120 === 0 && Math.abs(strength) >= 80;
   if (wheel.turned && (event.timeStamp - wheel.turnedAt < (notch ? 140 : 700) || Math.abs(strength) < 40)) return;
   if (wheel.turned) wheel.push = 0;
   wheel.push += strength;
   if (Math.abs(wheel.push) < 30) return;
-  go(active + Math.sign(wheel.push));
+  const step = Math.sign(wheel.push);
+  if (sideways || event.target.closest(".strip")) flipGame(step);
+  else goSection(sectionOf(active) + step);
   wheel.push = 0;
   wheel.turned = true;
   wheel.turnedAt = event.timeStamp;
@@ -317,14 +342,33 @@ if (matchMedia("(min-width: 761px) and (min-height: 521px) and (min-aspect-ratio
 document.addEventListener("click", (event) => {
   const jump = event.target.closest("[data-go]");
   if (jump) go(Number(jump.dataset.go));
+  const section = event.target.closest("[data-section]");
+  if (section) goSection(Number(section.dataset.section));
+  const turn = event.target.closest("[data-step]");
+  if (turn) flipGame(Number(turn.dataset.step));
   const copy = event.target.closest("[data-copy]");
   if (copy) copyHandle(copy);
 });
 
-const STEPS = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 };
+let touched = null;
+addEventListener("touchstart", (event) => {
+  const { clientX, clientY } = event.touches[0];
+  touched = event.touches.length === 1 && !event.target.closest(".strip") ? { clientX, clientY } : null;
+}, { passive: true });
+addEventListener("touchend", (event) => {
+  if (!touched) return;
+  const { clientX, clientY } = event.changedTouches[0];
+  const across = touched.clientX - clientX;
+  if (Math.abs(across) > 45 && Math.abs(across) > Math.abs(touched.clientY - clientY) * 1.5) flipGame(Math.sign(across));
+  touched = null;
+}, { passive: true });
+
+const SIDE_STEPS = { ArrowRight: 1, ArrowLeft: -1 };
+const STEPS = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 };
 document.addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
-  if (event.key in STEPS) go(active + STEPS[event.key]);
+  if (event.key in STEPS) goSection(sectionOf(active) + STEPS[event.key]);
+  else if (event.key in SIDE_STEPS) flipGame(SIDE_STEPS[event.key]);
   else if (event.key === "Home") go(0);
   else if (event.key === "End") go(last);
   else return;
