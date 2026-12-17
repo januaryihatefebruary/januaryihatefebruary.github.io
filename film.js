@@ -7,7 +7,7 @@ const SHOWN = 8000;
 const FADE = 1500;
 const REST = 5000;
 const REWIND = 14000;
-const VOLUME = 30;
+const VOLUME = 20;
 const SWELL = 1200;
 const HUSH = 450;
 const SPEAKER = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15 9.2a4 4 0 0 1 0 5.6M17.6 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="cross" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>`;
