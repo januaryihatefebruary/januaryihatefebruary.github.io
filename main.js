@@ -5,9 +5,9 @@ const DISCORD_ID = "1187841076992680068";
 const PRESENCE = { online: "Online", idle: "Idle", dnd: "Busy", offline: "Offline" };
 const SKILLS = [
   { name: "Rigging", time: "2 years", detail: "Custom rigs, built from scratch in Blender and set up for Roblox. I place the joints and bones, paint the weights so nothing tears or collapses when it bends, and add IK controls so animators can pose quickly. I also rig weapons, cloth and moving parts, and fit them to R6 characters with Motor6Ds." },
-  { name: "Modeling", time: "1.5 years", detail: "Weapons and stylized assets. I start from a concept or reference, block out a strong silhouette, then refine the shapes while keeping the topology clean and the triangle count low. Each piece is unwrapped for texturing and made to read clearly in game, even from a distance." },
-  { name: "Building", time: "1 year", detail: "Maps & environments. I block out the layout first so the space plays well, then build it up with terrain, structures, props and lighting until it has its own mood. I keep everything organised and light, so the map still runs smoothly on weaker devices." },
-  { name: "Engineering", time: "4 years", detail: "College-level engineering classes, taken in high school. I plan each project out, write a design proposal for it, then model the parts in Fusion 360 to check how they fit and work together before anything is final. I bring that same planning to the games I work on." }
+  { name: "Modeling", time: "1.5 years", detail: "I model weapons and stylized assets from a photo, concept or reference." },
+  { name: "Building", time: "1 year", detail: "I build maps & environments for Roblox games." },
+  { name: "Engineering", time: "4 years", detail: "College-level engineering classes, taken in high school. I plan each project out, write a design proposal for it, then model the parts in Fusion 360 to check how they fit and work together before anything is final." }
 ];
 const FIRST_GAME = 2;
 const TWITTER = "https://x.com/januaryihatefeb";
