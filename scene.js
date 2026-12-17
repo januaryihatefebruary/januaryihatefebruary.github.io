@@ -223,8 +223,11 @@ void main() {
 }`;
 
 const IDLE = 15;
+const SCREEN = 1150;
 
 const ease = (x) => 1 - (1 - x) ** 1.7;
+const part = (x, from, to) => Math.min(Math.max((x - from) / (to - from), 0), 1);
+const glide = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 
 function createScene(canvas, plate, sources, calm) {
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "high-performance" });
@@ -292,6 +295,8 @@ function createScene(canvas, plate, sources, calm) {
   const before = texture();
   const pointer = { x: 0, y: 0, toX: 0, toY: 0 };
   let current = -1;
+  let left = -1;
+  let glass = false;
   let started = -Infinity;
   let length = 1;
   let origin = [0, 0];
@@ -317,10 +322,18 @@ function createScene(canvas, plate, sources, calm) {
 
   let settled = setTimeout(() => sharpen(0), 2600);
 
+  function screen(open) {
+    const width = box[2] * glide(part(open, 0, 0.42));
+    const height = Math.max(box[3] * glide(part(open, 0.34, 1)), 3 * scale);
+    return [box[0] + (box[2] - width) / 2, box[1] + (box[3] - height) / 2, Math.max(width, 1), height];
+  }
+
   function draw(now) {
-    const item = items[current];
     const progress = Math.min((now - started) / length, 1);
-    const { program, at } = progress < 1 ? shatter : still;
+    const closing = !glass && current < 0 && progress < 1;
+    const item = items[closing ? left : current];
+    const open = glass ? 1 : closing ? 1 - progress : progress;
+    const { program, at } = glass && progress < 1 ? shatter : still;
     gl.useProgram(program);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, item ? item.art : blank);
@@ -329,8 +342,8 @@ function createScene(canvas, plate, sources, calm) {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, before);
     gl.uniform2f(at.size, canvas.width, canvas.height);
-    gl.uniform4f(at.plate, ...box);
-    gl.uniform1f(at.shown, item ? 1 : 0);
+    gl.uniform4f(at.plate, ...(open < 1 ? screen(open) : box));
+    gl.uniform1f(at.shown, item ? part(open, 0, 0.3) : 0);
     gl.uniform1f(at.progress, ease(progress));
     gl.uniform1f(at.time, calm.matches ? 0 : now / 1000);
     gl.uniform1f(at.scale, scale);
@@ -358,9 +371,11 @@ function createScene(canvas, plate, sources, calm) {
     const now = performance.now();
     draw(now);
     gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, canvas.width, canvas.height, 0);
+    glass = calm.matches || (current >= 0 && index >= 0);
+    left = current;
     current = index;
     started = now;
-    length = calm.matches ? 300 : quick ? 420 : 1500;
+    length = calm.matches ? 300 : quick ? 420 : !glass ? SCREEN : 1500;
     sharpen(index);
     clearTimeout(settled);
     settled = setTimeout(() => {

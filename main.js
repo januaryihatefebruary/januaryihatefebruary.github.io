@@ -3,7 +3,12 @@ const ROBLOX = "https://www.roblox.com/users/394659448/profile";
 const WORK = "https://discord.gg/7K6yVBMPuq";
 const DISCORD_ID = "1187841076992680068";
 const PRESENCE = { online: "Online", idle: "Idle", dnd: "Busy", offline: "Offline" };
-const SKILLS = ["Building", "Modeling", "Rigging", "Engineering"];
+const SKILLS = [
+  { name: "Rigging", time: "2 years", detail: "Characters, creatures and props, set up to move cleanly and ready to animate." },
+  { name: "Modeling", time: "1.5 years", detail: "Characters, creatures and props, kept light enough to run well in game." },
+  { name: "Building", time: "1 year", detail: "Maps and environments, from the first layout to the finished detail." },
+  { name: "Engineering", detail: "Scripting and the systems that make everything work together in game." }
+];
 const FIRST_GAME = 2;
 const TWITTER = "https://x.com/januaryihatefeb";
 
@@ -101,8 +106,8 @@ function gameSlide(game) {
 }
 
 function aboutSlide() {
-  const skills = SKILLS.map((skill, order) =>
-    `<li style="--i:${order * 5}"><div class="rule"></div><p>${rising(skill, order * 5)}</p></li>`);
+  const skills = SKILLS.map(({ name, time, detail }, order) =>
+    `<li style="--i:${order * 5}"><div class="rule"></div><p class="skill">${rising(name, order * 5)}</p>${time ? `<p class="note fade">${time}</p>` : ""}<p class="detail fade">${detail}</p></li>`);
   return `<section class="slide about" aria-label="About me">
     <div class="story">
       <h2>${letters("About me")}</h2>
@@ -121,7 +126,7 @@ function contactSlide() {
     ["Twitter", "@januaryihatefeb", link(TWITTER, "Open profile", "quiet")]
   ];
   const items = rows.map(([name, handle, action], order) =>
-    `<li style="--i:${order * 4}"><div class="rule"></div><p class="note fade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EMBLEMS[name]}"/></svg>${name}${name === "Discord" ? `<span class="live" hidden></span>` : ""}</p><p class="handle">${rising(handle, order * 4)}</p><div class="fade">${action}</div></li>`);
+    `<li style="--i:${order * 4};--row:${order + 1}"><div class="rule"></div><p class="note fade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EMBLEMS[name]}"/></svg>${name}${name === "Discord" ? `<span class="live" hidden></span>` : ""}</p><p class="handle">${rising(handle, order * 4)}</p><div class="fade">${action}</div></li>`);
   return `<section class="slide contact" aria-label="Contact"><h2>${letters("Get in touch")}</h2><ul>${items.join("")}</ul></section>`;
 }
 
