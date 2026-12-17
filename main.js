@@ -1,7 +1,10 @@
 const DISCORD = "onkyokurin";
 const ROBLOX = "https://www.roblox.com/users/394659448/profile";
 const WORK = "https://discord.gg/7K6yVBMPuq";
-const SKILLS = ["Rigging", "Building", "& More"];
+const DISCORD_ID = "1187841076992680068";
+const PRESENCE = { online: "Online", idle: "Idle", dnd: "Busy", offline: "Offline" };
+const SKILLS = ["Building", "Modeling", "Rigging"];
+const FIRST_GAME = 2;
 const TWITTER = "https://x.com/januaryihatefeb";
 
 const EMBLEMS = {
@@ -55,7 +58,7 @@ function openingSlide() {
   const checked = new Date(`${STATS.checked}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const middle = (GAMES.length - 1) / 2;
   const columns = GAMES.map((game, index) =>
-    `<button class="column" type="button" data-go="${index + 1}" style="--i:${Math.abs(index - middle)}" aria-label="${game.name}">
+    `<button class="column" type="button" data-go="${index + FIRST_GAME}" style="--i:${Math.abs(index - middle)}" aria-label="${game.name}">
       <span class="pane"><img src="art/${game.slug}.webp" alt=""><img class="colour" src="art/${game.slug}.webp" alt=""></span><span class="tag">${game.name}</span>
     </button>`).join("");
   return `<section class="slide opening" aria-label="Opening">
@@ -101,32 +104,32 @@ function aboutSlide() {
   return `<section class="slide about" aria-label="About me">
     <div class="story">
       <h2>${letters("About me")}</h2>
-      <p class="fade">I'm January, a Roblox developer. I rig and build for games, and I've worked on ${GAMES.length} of them so far, with ${short(total)} visits between them.</p>
-      <p class="fade">Want to see more? My Discord has my full portfolio, and it's the best place to reach me about work.</p>
+      <p class="fade">Hello, I'm January. I'm 18 and a Roblox developer. I do building, modeling, rigging and more.</p>
       <div class="links fade">${link(WORK, "See my portfolio", "solid")}</div>
     </div>
+    <div class="portrait"><img src="art/prairie-dog.webp" alt="A prairie dog wearing a blue bow tie"></div>
     <ul aria-label="Skills">${skills.join("")}</ul>
   </section>`;
 }
 
 function contactSlide() {
   const rows = [
-    ["Discord", `@${DISCORD}`, `<button class="pill solid" type="button" data-copy>${label("Copy username")}</button>`],
+    ["Discord", `@${DISCORD}`, `<div class="links">${link(`https://discord.com/users/${DISCORD_ID}`, "Add me", "solid")}<button class="pill quiet" type="button" data-copy aria-label="Copy Discord username">${label("Copy")}</button></div>`],
     ["Roblox", "@Onkyokurin", link(ROBLOX, "Open profile", "quiet")],
     ["Twitter", "@januaryihatefeb", link(TWITTER, "Open profile", "quiet")]
   ];
   const items = rows.map(([name, handle, action], order) =>
-    `<li style="--i:${order * 4}"><div class="rule"></div><p class="note fade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EMBLEMS[name]}"/></svg>${name}</p><p class="handle">${rising(handle, order * 4)}</p><div class="fade">${action}</div></li>`);
+    `<li style="--i:${order * 4}"><div class="rule"></div><p class="note fade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EMBLEMS[name]}"/></svg>${name}${name === "Discord" ? `<span class="live" hidden></span>` : ""}</p><p class="handle">${rising(handle, order * 4)}</p><div class="fade">${action}</div></li>`);
   return `<section class="slide contact" aria-label="Contact"><h2>${letters("Get in touch")}</h2><ul>${items.join("")}</ul></section>`;
 }
 
-stage.innerHTML = openingSlide() + GAMES.map(gameSlide).join("") + aboutSlide() + contactSlide();
+stage.innerHTML = openingSlide() + aboutSlide() + GAMES.map(gameSlide).join("") + contactSlide();
 const slides = [...stage.children];
 const last = slides.length - 1;
-menu.forEach((button, at) => { button.dataset.go = [0, 1, last - 1, last][at]; });
+menu.forEach((button, at) => { button.dataset.go = [0, 1, FIRST_GAME, last][at]; });
 track.innerHTML = "<div></div>".repeat(slides.length);
 icons.innerHTML = `${GAMES.map((game, index) =>
-  `<button type="button" data-go="${index + 1}" aria-label="${game.name}"><img src="icons/${game.slug}.webp" alt=""></button>`).join("")}<span class="marker"></span>`;
+  `<button type="button" data-go="${index + FIRST_GAME}" aria-label="${game.name}"><img src="icons/${game.slug}.webp" alt=""></button>`).join("")}<span class="marker"></span>`;
 const buttons = [...icons.querySelectorAll("button")];
 const marker = icons.querySelector(".marker");
 icons.addEventListener("error", ({ target }) => {
@@ -172,15 +175,16 @@ function setActive(index) {
   entering.classList.remove("reset");
   entering.classList.add("on");
 
-  const inGames = index > 0 && index <= GAMES.length;
+  const game = index - FIRST_GAME;
+  const inGames = game in GAMES;
   document.body.classList.toggle("in-games", inGames);
-  scene.show(inGames ? index - 1 : -1, forward, quick);
-  film.show(index - 1, forward);
+  scene.show(inGames ? game : -1, forward, quick);
+  film.show(game, forward);
 
-  const section = index === 0 ? 0 : inGames ? 1 : index === last ? 3 : 2;
+  const section = inGames ? 2 : index === last ? 3 : index;
   menu.forEach((button, at) => mark(button, at === section));
-  buttons.forEach((button, at) => mark(button, at === index - 1));
-  const current = buttons[index - 1];
+  buttons.forEach((button, at) => mark(button, at === game));
+  const current = buttons[game];
   if (current) {
     marker.style.transform = `translateX(${current.offsetLeft}px)`;
     icons.scrollLeft = current.offsetLeft - (icons.clientWidth - current.offsetWidth) / 2;
@@ -241,6 +245,19 @@ function copyWithSelection() {
   focused?.focus({ preventScroll: true });
   return copied;
 }
+
+const live = document.querySelector(".live");
+async function refreshPresence() {
+  if (document.hidden) return;
+  const response = await fetch(`https://api.lanyard.rest/v1/users/${DISCORD_ID}`).catch(() => null);
+  live.hidden = !response?.ok;
+  if (live.hidden) return;
+  const { data } = await response.json();
+  live.dataset.state = data.discord_status;
+  live.textContent = PRESENCE[data.discord_status];
+}
+refreshPresence();
+setInterval(refreshPresence, 60000);
 
 let restore;
 async function copyHandle(button) {

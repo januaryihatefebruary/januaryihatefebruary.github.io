@@ -61,6 +61,29 @@ float edge(vec2 p, vec4 found) {
   return near;
 }
 
+float noise(vec2 p) {
+  vec2 cell = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x), mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+vec3 prism(float phase) {
+  return 0.5 + 0.5 * cos(6.28318 * (phase + vec3(0.0, 0.33, 0.67)));
+}
+
+float dust(vec2 at, float pitch, float seed) {
+  vec2 p = at / pitch + seed;
+  vec2 id = floor(p);
+  vec2 spot = 0.2 + 0.6 * vec2(hash(id + seed), hash(id + seed + 9.1));
+  vec2 gap = abs(fract(p) - spot);
+  float big = step(0.72, hash(id + seed + 3.3));
+  float twinkle = pow(0.5 + 0.5 * sin(progress * 26.0 + hash(id + 5.7) * 6.28318), 3.0);
+  float core = smoothstep(0.075, 0.0, length(gap));
+  float flare = smoothstep(0.30, 0.0, gap.x + gap.y * 14.0) + smoothstep(0.30, 0.0, gap.y + gap.x * 14.0);
+  return (core + flare * 0.8) * big * twinkle;
+}
+
 vec2 cover(vec2 uv, float aspect) {
   float ratio = aspect / (16.0 / 9.0);
   vec2 fit = ratio > 1.0 ? vec2(1.0, 1.0 / ratio) : vec2(ratio, 1.0);
@@ -119,25 +142,56 @@ void main() {
       vec2 bent = centre + mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * arm * (1.0 - 0.22 * swell);
       bent += (vec2(hash(shard.zw + 1.9), hash(shard.zw + 8.1)) - 0.5) * grid * 0.75 * swell;
 
-      vec2 old = bent / size;
-      vec3 from = texture2D(before, vec2(old.x, 1.0 - old.y)).rgb;
-      vec3 to = scene(bent);
-      color = mix(from, to, smoothstep(0.40, 0.60, life));
+      vec2 fine = p * 2.3 + 7.0;
+      vec4 facet = splinter(fine);
+      float seam = edge(fine, facet);
+      vec2 lean = vec2(hash(facet.zw + 2.6), hash(facet.zw + 6.4)) - 0.5;
+      vec2 bevel = normalize(arm + 0.001) * (1.0 - smoothstep(0.0, 0.13, crack));
+      float frostwork = noise(p * 9.0) * 0.6 + noise(p * 21.0) * 0.4;
+      vec3 normal = normalize(vec3(lean * 1.15 + bevel * 0.85 + (frostwork - 0.5) * 0.22, 1.0));
+
+      vec2 glass = normal.xy * grid * 0.34 * swell;
+      vec2 split = normal.xy * grid * 0.075 * swell;
+      float turned = smoothstep(0.40, 0.60, life);
+      for (int channel = 0; channel < 3; channel++) {
+        vec2 through = bent + glass + split * (float(channel) - 1.0);
+        vec2 old = through / size;
+        vec3 seen = mix(texture2D(before, vec2(old.x, 1.0 - old.y)).rgb, scene(through), turned);
+        if (channel == 0) color.r = seen.r;
+        else if (channel == 1) color.g = seen.g;
+        else color.b = seen.b;
+      }
 
       vec2 reach = abs(at - middle) - plate.zw * 0.5;
       float onPlate = 1.0 - smoothstep(0.0, grid * 0.35, max(reach.x, reach.y));
 
-      vec2 fine = p * 3.1 + 7.0;
-      float hair = 1.0 - smoothstep(0.0, 0.035, edge(fine, splinter(fine)));
-      float slope = dot(arm / grid, normalize(vec2(chance - 0.5, hash(shard.zw + 2.2) - 0.5) + 0.001));
-      float frost = clamp(0.20 + 0.42 * slope, 0.0, 0.55) * swell;
-      color = mix(color, ICE, frost * onPlate);
-      color += ICE * hair * swell * swell * 0.20 * onPlate;
+      float sweep = life * 4.2 + chance * 1.6;
+      vec3 lamp = normalize(vec3(cos(sweep), sin(sweep), 1.35));
+      float lit = max(dot(normal, lamp), 0.0);
+      float glint = pow(max(dot(normal, normalize(lamp + vec3(0.0, 0.0, 1.0))), 0.0), 90.0);
+      float tilt = clamp(1.0 - normal.z, 0.0, 1.0);
+      float solid = swell * onPlate;
 
-      float rim = 1.0 - smoothstep(0.0, 0.018, crack);
-      float glow = 1.0 - smoothstep(0.0, 0.11, crack);
-      color += ICE * (rim * 0.75 + glow * 0.14) * swell * onPlate;
+      color *= 1.0 - 0.45 * solid * smoothstep(0.16, 0.0, crack);
+      color = mix(color, ICE * (0.35 + 0.75 * lit), (0.10 + 0.34 * frostwork * lit + 0.9 * tilt) * solid * 0.62);
+      color += prism(dot(normal.xy, vec2(1.7, 1.1)) + life * 0.8 + chance) * (tilt * 1.1 + 0.05) * solid * 0.42;
+      color += vec3(1.0) * glint * solid * 0.85;
+
+      float vein = 1.0 - smoothstep(0.0, 0.030, seam);
+      float halo = 1.0 - smoothstep(0.0, 0.16, seam);
+      color += ICE * (vein * 0.34 + halo * 0.05) * solid * (0.45 + lit);
+
+      float rim = 1.0 - smoothstep(0.0, 0.020, crack);
+      float glow = 1.0 - smoothstep(0.0, 0.15, crack);
+      color += mix(ICE, prism(chance + crack * 5.0 + life), 0.35) * (rim * 0.95 + glow * glow * 0.30) * solid;
     }
+
+    float front = progress * 1.75 - distance(at, origin) / length(plate.zw) - 0.24;
+    vec2 outward = normalize(at - origin) * progress * grid;
+    vec2 past = abs(at - middle) - plate.zw * 0.5;
+    float near = 1.0 - smoothstep(0.0, grid * 1.1, max(past.x, past.y));
+    float band = exp(-front * front * 16.0) * near * (1.0 - smoothstep(0.85, 1.0, progress));
+    color += mix(ICE, vec3(1.0), 0.5) * (dust(at - outward * 0.7, grid * 0.30, 4.0) + dust(at - outward * 1.3, grid * 0.17, 21.0) * 0.6) * band;
   }
 
   color += (fract(52.9829189 * fract(dot(gl_FragCoord.xy + floor(mod(time * 24.0, 64.0)) * 5.588238, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.016;
@@ -262,7 +316,7 @@ function createScene(canvas, plate, sources, calm) {
     gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, canvas.width, canvas.height, 0);
     current = index;
     started = now;
-    length = calm.matches ? 300 : quick ? 420 : 1250;
+    length = calm.matches ? 300 : quick ? 420 : 1500;
     sharpen(index);
     clearTimeout(settled);
     settled = setTimeout(() => {
