@@ -45,11 +45,12 @@ textarea.sr { position: fixed; top: 0; }
 
 .bar { position: fixed; z-index: 3; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 16px var(--edge); }
 .home { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 18px; font-weight: 600; }
-.emblem { position: relative; width: 32px; height: 32px; }
-.star { position: relative; display: block; transition: transform 1.5s cubic-bezier(.45, -.22, .12, 1.06), filter .6s; }
-.star img { width: 100%; height: 100%; }
-.star::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 40%, rgb(255 255 255 / .35) 45%, #fff 50%, rgb(255 255 255 / .35) 55%, transparent 60%) 130% 0 / 300% 100% no-repeat; -webkit-mask: url(mark.svg) center / contain no-repeat; mask: url(mark.svg) center / contain no-repeat; animation: gleam 6s 2s infinite; }
+.emblem { position: relative; width: 36px; height: 36px; }
+.seal { position: relative; display: block; transition: filter .6s; }
+.seal img { width: 100%; height: 100%; }
+.seal::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 40%, rgb(255 255 255 / .35) 45%, #fff 50%, rgb(255 255 255 / .35) 55%, transparent 60%) 130% 0 / 300% 100% no-repeat; -webkit-mask: url(mark.svg) center / contain no-repeat; mask: url(mark.svg) center / contain no-repeat; animation: gleam 6s 2s infinite; }
 .emblem::after { content: ""; position: absolute; right: -9px; top: -10px; width: 26px; height: 26px; background: radial-gradient(circle, #fff 18%, rgb(255 214 214 / .9) 45%, rgb(255 120 130 / .7)); clip-path: polygon(50% 0, 54% 46%, 100% 50%, 54% 54%, 50% 100%, 46% 54%, 0 50%, 46% 46%); transform: scale(0); animation: sparkle 6s 2s infinite; }
+@keyframes press { 40% { transform: translateY(-5px) rotate(-9deg) scale(1.28); } 62% { transform: scale(.88); } 80% { transform: scale(1.05); } }
 @keyframes gleam { 0% { background-position: 130% 0; } 14%, 100% { background-position: -30% 0; } }
 @keyframes sparkle { 0%, 7% { transform: scale(0) rotate(-40deg); } 11% { transform: scale(1.15) rotate(0deg); } 20%, 100% { transform: scale(0) rotate(50deg); } }
 .menu { display: flex; gap: 38px; }
@@ -162,9 +163,9 @@ h1 { font-size: min(17.5vw, 34vh); line-height: .9; letter-spacing: -.035em; mar
 .handle { font-size: clamp(25px, 3.1vw, 54px); line-height: 1.2; letter-spacing: -.01em; }
 
 @media (hover: hover) {
-  .home:hover .star { transform: rotate(1080deg) scale(1.14); filter: drop-shadow(0 0 7px rgb(212 32 44 / .75)); }
-  .home:hover .star::after { animation: gleam 2.2s .7s infinite; }
-  .home:hover .emblem::after { animation: sparkle 2.2s .7s infinite; }
+  .home:hover .seal { animation: press .75s cubic-bezier(.3, 0, .2, 1); filter: drop-shadow(0 0 8px rgb(212 32 44 / .7)); }
+  .home:hover .seal::after { animation: gleam 2.4s .42s infinite; }
+  .home:hover .emblem::after { animation: sparkle 2.4s .42s infinite; }
   .column:hover { flex-grow: 4.2; }
   .column:hover .colour { opacity: 1; }
   .quiet:hover, .solid:hover { transform: translateY(-2px); }
@@ -250,7 +251,7 @@ h1 { font-size: min(17.5vw, 34vh); line-height: .9; letter-spacing: -.035em; mar
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .star::after, .emblem::after { animation: none !important; }
+  .home .seal, .seal::after, .emblem::after { animation: none !important; }
   .rise, .out .rise, .fade, .out .fade, .rule, .out .rule { transform: none; }
   .pane, .out .pane, .portrait, .out .portrait { clip-path: none; }
   .portrait img { transform: none; }
