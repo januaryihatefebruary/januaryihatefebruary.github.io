@@ -4,7 +4,7 @@ const WORK = "https://discord.gg/7K6yVBMPuq";
 const DISCORD_ID = "1187841076992680068";
 const PRESENCE = { online: "Online", idle: "Idle", dnd: "Busy", offline: "Offline" };
 const SKILLS = [
-  { name: "Rigging", time: "2 years", detail: "Custom rigs, built from scratch in Blender and set up for Roblox. I place the joints and bones, paint the weights so nothing tears or collapses when it bends, and add IK controls so animators can pose quickly. I also rig weapons, cloth and moving parts, and fit them to R6 characters with Motor6Ds." },
+  { name: "Rigging", time: "2 years", detail: "I make custom rigs in Blender for Roblox, with joints, weight painting and IK controls." },
   { name: "Modeling", time: "1.5 years", detail: "I model weapons and stylized assets from a photo, concept or reference." },
   { name: "Building", time: "1 year", detail: "I build maps & environments for Roblox games." },
   { name: "Engineering", time: "4 years", detail: "College-level engineering classes, taken in high school. I plan each project out, write a design proposal for it, then model the parts in Fusion 360 to check how they fit and work together before anything is final." }
