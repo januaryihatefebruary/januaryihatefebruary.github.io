@@ -3,7 +3,7 @@ const ROBLOX = "https://www.roblox.com/users/394659448/profile";
 const WORK = "https://discord.gg/7K6yVBMPuq";
 const DISCORD_ID = "1187841076992680068";
 const PRESENCE = { online: "Online", idle: "Idle", dnd: "Busy", offline: "Offline" };
-const SKILLS = ["Building", "Modeling", "Rigging"];
+const SKILLS = ["Building", "Modeling", "Rigging", "Engineering"];
 const FIRST_GAME = 2;
 const TWITTER = "https://x.com/januaryihatefeb";
 
@@ -104,7 +104,7 @@ function aboutSlide() {
   return `<section class="slide about" aria-label="About me">
     <div class="story">
       <h2>${letters("About me")}</h2>
-      <p class="fade">Hello, I'm January. I'm 18 and a Roblox developer. I do building, modeling, rigging and more.</p>
+      <p class="fade">Hello, I'm January. I'm 18 and a Roblox developer. I do building, modeling, rigging, engineering and more.</p>
       <div class="links fade">${link(WORK, "See my portfolio", "solid")}</div>
     </div>
     <div class="portrait"><img src="art/prairie-dog.webp" alt="A prairie dog wearing a blue bow tie"></div>

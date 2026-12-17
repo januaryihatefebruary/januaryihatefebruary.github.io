@@ -2,22 +2,68 @@ const VERTEX = `
 attribute vec2 corner;
 void main() { gl_Position = vec4(corner, 0.0, 1.0); }`;
 
-const FRAGMENT = `
+const SCENE = `
+#extension GL_EXT_shader_texture_lod : enable
+#ifdef GL_EXT_shader_texture_lod
+#define pick(map, uv) texture2DLodEXT(map, uv, 0.0)
+#else
+#define pick(map, uv) texture2D(map, uv)
+#endif
 precision highp float;
 uniform vec2 size;
 uniform vec4 plate;
 uniform sampler2D art;
 uniform sampler2D haze;
-uniform sampler2D before;
 uniform float shown;
 uniform float progress;
 uniform float time;
 uniform float scale;
-uniform float calm;
 uniform vec2 pointer;
-uniform vec2 origin;
 
 const vec3 GROUND = vec3(0.039, 0.043, 0.051);
+
+vec2 cover(vec2 uv, float aspect) {
+  float ratio = aspect / (16.0 / 9.0);
+  vec2 fit = ratio > 1.0 ? vec2(1.0, 1.0 / ratio) : vec2(ratio, 1.0);
+  return (uv - 0.5) * fit + 0.5;
+}
+
+vec3 scene(vec2 at) {
+  vec2 uv = at / size;
+  vec3 back = pick(haze, (cover(uv, size.x / size.y) - 0.5) * 0.86 + 0.5 + pointer * 0.012).rgb;
+  float light = dot(back, vec3(0.3, 0.59, 0.11));
+  back = mix(vec3(light), back, 0.8) * 0.26;
+  back *= 1.0 - 0.75 * smoothstep(0.2, 0.95, distance(uv, vec2(0.66, 0.45)));
+  vec3 color = GROUND + back * shown;
+
+  vec2 local = (at - plate.xy) / plate.zw;
+  vec2 reach = abs(at - plate.xy - plate.zw * 0.5) - plate.zw * 0.5 + 4.0 * scale;
+  float edge = length(max(reach, 0.0)) + min(max(reach.x, reach.y), 0.0) - 4.0 * scale;
+  float inside = (1.0 - smoothstep(-0.75, 0.75, edge)) * shown;
+  if (inside > 0.0) {
+    float settle = 1.0 - progress;
+    float zoom = 0.975 - 0.18 * settle * settle + 0.006 * sin(time * 0.21);
+    vec2 drift = vec2(sin(time * 0.17), cos(time * 0.13)) * 0.006 + pointer * 0.014;
+    vec3 image = pick(art, cover((local - 0.5) * zoom + 0.5 + drift, plate.z / plate.w)).rgb;
+    color = mix(color, image, inside);
+  }
+  return color;
+}
+
+void finish(vec3 color) {
+  color += (fract(52.9829189 * fract(dot(gl_FragCoord.xy + floor(mod(time * 24.0, 64.0)) * 5.588238, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.016;
+  gl_FragColor = vec4(color, 1.0);
+}`;
+
+const STILL = `${SCENE}
+void main() {
+  finish(scene(vec2(gl_FragCoord.x, size.y - gl_FragCoord.y)));
+}`;
+
+const SHATTER = `${SCENE}
+uniform sampler2D before;
+uniform float calm;
+uniform vec2 origin;
 
 const vec3 ICE = vec3(0.78, 0.89, 0.97);
 const mat2 SKEW = mat2(0.94, -0.66, 0.34, 1.76) * 0.80;
@@ -52,6 +98,7 @@ float edge(vec2 p, vec4 found) {
   float near = 9.0;
   for (int y = -2; y <= 2; y++) {
     for (int x = -2; x <= 2; x++) {
+      if (x * x + y * y > 5) continue;
       vec2 id = found.zw + vec2(float(x), float(y));
       vec2 arm = site(id) - p;
       vec2 gap = arm - found.xy;
@@ -84,57 +131,35 @@ float dust(vec2 at, float pitch, float seed) {
   return (core + flare * 0.8) * big * twinkle;
 }
 
-vec2 cover(vec2 uv, float aspect) {
-  float ratio = aspect / (16.0 / 9.0);
-  vec2 fit = ratio > 1.0 ? vec2(1.0, 1.0 / ratio) : vec2(ratio, 1.0);
-  return (uv - 0.5) * fit + 0.5;
-}
-
-vec3 scene(vec2 at) {
-  vec2 uv = at / size;
-  vec3 back = texture2D(haze, (cover(uv, size.x / size.y) - 0.5) * 0.86 + 0.5 + pointer * 0.012).rgb;
-  float light = dot(back, vec3(0.3, 0.59, 0.11));
-  back = mix(vec3(light), back, 0.8) * 0.26;
-  back *= 1.0 - 0.75 * smoothstep(0.2, 0.95, distance(uv, vec2(0.66, 0.45)));
-  vec3 color = GROUND + back * shown;
-
-  vec2 local = (at - plate.xy) / plate.zw;
-  vec2 reach = abs(at - plate.xy - plate.zw * 0.5) - plate.zw * 0.5 + 4.0 * scale;
-  float edge = length(max(reach, 0.0)) + min(max(reach.x, reach.y), 0.0) - 4.0 * scale;
-  float inside = (1.0 - smoothstep(-0.75, 0.75, edge)) * shown;
-  if (inside > 0.0) {
-    float settle = 1.0 - progress;
-    float zoom = 0.975 - 0.18 * settle * settle + 0.006 * sin(time * 0.21);
-    vec2 drift = vec2(sin(time * 0.17), cos(time * 0.13)) * 0.006 + pointer * 0.014;
-    vec3 image = texture2D(art, cover((local - 0.5) * zoom + 0.5 + drift, plate.z / plate.w)).rgb;
-    color = mix(color, image, inside);
-  }
-  return color;
-}
-
 void main() {
   vec2 at = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
   vec3 color;
 
-  if (progress >= 1.0) {
-    color = scene(at);
-  } else if (calm > 0.5) {
-    color = mix(texture2D(before, gl_FragCoord.xy / size).rgb, scene(at), progress);
+  vec2 middle = plate.xy + plate.zw * 0.5;
+  float grid = length(plate.zw) / 9.0;
+  vec2 reach = abs(at - middle) - plate.zw * 0.5;
+  float past = max(reach.x, reach.y);
+
+  if (calm > 0.5) {
+    color = mix(pick(before, gl_FragCoord.xy / size).rgb, scene(at), progress);
+  } else if (past > grid * 1.1) {
+    float travel = min(distance(at, origin) / length(plate.zw), 1.12);
+    color = mix(pick(before, gl_FragCoord.xy / size).rgb, scene(at), smoothstep(0.0, 1.0, (progress * 1.75 - travel - 0.02) / 0.50));
   } else {
-    vec2 middle = plate.xy + plate.zw * 0.5;
-    float grid = length(plate.zw) / 9.0;
+    float onPlate = 1.0 - smoothstep(0.0, grid * 0.35, past);
+    float blend = 1.0 - smoothstep(grid * 0.35, grid * 1.1, past);
     vec2 p = SKEW * (at - middle) / grid;
     vec4 shard = splinter(p);
     float chance = hash(shard.zw + 4.7);
     vec2 centre = at + UNSKEW * shard.xy * grid;
-    float travel = min(distance(centre, origin) / length(plate.zw), 1.12) + (chance - 0.5) * 0.22;
+    float travel = min(distance(mix(at, centre, blend), origin) / length(plate.zw), 1.12) + (chance - 0.5) * 0.22 * blend;
     float life = clamp((progress * 1.75 - travel - 0.02) / 0.50, 0.0, 1.0);
     if (life <= 0.0) {
-      color = texture2D(before, gl_FragCoord.xy / size).rgb;
+      color = pick(before, gl_FragCoord.xy / size).rgb;
     } else if (life >= 1.0) {
       color = scene(at);
     } else {
-      float swell = sin(smoothstep(0.0, 1.0, life) * 3.14159);
+      float swell = sin(smoothstep(0.0, 1.0, life) * 3.14159) * blend;
       float crack = edge(p, shard);
 
       float turn = (chance - 0.5) * 0.30 * swell;
@@ -152,18 +177,17 @@ void main() {
 
       vec2 glass = normal.xy * grid * 0.34 * swell;
       vec2 split = normal.xy * grid * 0.075 * swell;
-      float turned = smoothstep(0.40, 0.60, life);
+      float turned = smoothstep(mix(0.0, 0.40, blend), mix(1.0, 0.60, blend), life);
       for (int channel = 0; channel < 3; channel++) {
         vec2 through = bent + glass + split * (float(channel) - 1.0);
         vec2 old = through / size;
-        vec3 seen = mix(texture2D(before, vec2(old.x, 1.0 - old.y)).rgb, scene(through), turned);
+        vec3 seen = vec3(0.0);
+        if (turned < 1.0) seen += pick(before, vec2(old.x, 1.0 - old.y)).rgb * (1.0 - turned);
+        if (turned > 0.0) seen += scene(through) * turned;
         if (channel == 0) color.r = seen.r;
         else if (channel == 1) color.g = seen.g;
         else color.b = seen.b;
       }
-
-      vec2 reach = abs(at - middle) - plate.zw * 0.5;
-      float onPlate = 1.0 - smoothstep(0.0, grid * 0.35, max(reach.x, reach.y));
 
       float sweep = life * 4.2 + chance * 1.6;
       vec3 lamp = normalize(vec3(cos(sweep), sin(sweep), 1.35));
@@ -187,16 +211,18 @@ void main() {
     }
 
     float front = progress * 1.75 - distance(at, origin) / length(plate.zw) - 0.24;
-    vec2 outward = normalize(at - origin) * progress * grid;
-    vec2 past = abs(at - middle) - plate.zw * 0.5;
-    float near = 1.0 - smoothstep(0.0, grid * 1.1, max(past.x, past.y));
+    float near = 1.0 - smoothstep(0.0, grid * 1.1, past);
     float band = exp(-front * front * 16.0) * near * (1.0 - smoothstep(0.85, 1.0, progress));
-    color += mix(ICE, vec3(1.0), 0.5) * (dust(at - outward * 0.7, grid * 0.30, 4.0) + dust(at - outward * 1.3, grid * 0.17, 21.0) * 0.6) * band;
+    if (band > 0.004) {
+      vec2 outward = normalize(at - origin) * progress * grid;
+      color += mix(ICE, vec3(1.0), 0.5) * (dust(at - outward * 0.7, grid * 0.30, 4.0) + dust(at - outward * 1.3, grid * 0.17, 21.0) * 0.6) * band;
+    }
   }
 
-  color += (fract(52.9829189 * fract(dot(gl_FragCoord.xy + floor(mod(time * 24.0, 64.0)) * 5.588238, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.016;
-  gl_FragColor = vec4(color, 1.0);
+  finish(color);
 }`;
+
+const IDLE = 15;
 
 const ease = (x) => 1 - (1 - x) ** 1.7;
 
@@ -204,30 +230,37 @@ function createScene(canvas, plate, sources, calm) {
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "high-performance" });
   if (!gl) return null;
 
-  const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-  gl.useProgram(program);
-
+  gl.getExtension("EXT_shader_texture_lod");
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const corner = gl.getAttribLocation(program, "corner");
-  gl.enableVertexAttribArray(corner);
-  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-  const at = {};
-  for (const name of ["size", "plate", "art", "haze", "before", "shown", "progress", "time", "scale", "calm", "pointer", "origin"]) {
-    at[name] = gl.getUniformLocation(program, name);
+  function build(fragment) {
+    const program = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment]]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    }
+    gl.bindAttribLocation(program, 0, "corner");
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+    gl.useProgram(program);
+    const at = {};
+    for (const name of ["size", "plate", "art", "haze", "before", "shown", "progress", "time", "scale", "calm", "pointer", "origin"]) {
+      at[name] = gl.getUniformLocation(program, name);
+    }
+    gl.uniform1i(at.art, 0);
+    gl.uniform1i(at.haze, 1);
+    gl.uniform1i(at.before, 2);
+    return { program, at };
   }
-  gl.uniform1i(at.art, 0);
-  gl.uniform1i(at.haze, 1);
-  gl.uniform1i(at.before, 2);
+
+  const still = build(STILL);
+  const shatter = build(SHATTER);
+  if (!still || !shatter) return null;
 
   function texture() {
     const made = gl.createTexture();
@@ -241,13 +274,16 @@ function createScene(canvas, plate, sources, calm) {
   }
 
   function load(url, made = texture()) {
-    const image = new Image();
-    image.onload = () => {
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, made);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
-    };
-    image.src = url;
+    fetch(url)
+      .then((response) => response.blob())
+      .then((blob) => createImageBitmap(blob))
+      .then((bitmap) => {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, made);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, bitmap);
+        bitmap.close();
+      })
+      .catch((error) => console.warn(`Could not load ${url}`, error));
     return made;
   }
 
@@ -256,11 +292,12 @@ function createScene(canvas, plate, sources, calm) {
   const before = texture();
   const pointer = { x: 0, y: 0, toX: 0, toY: 0 };
   let current = -1;
-  let started = 0;
+  let started = -Infinity;
   let length = 1;
   let origin = [0, 0];
   let box = [0, 0, 1, 1];
   let scale = 1;
+  let drawn = 0;
 
   function resize() {
     scale = Math.min(devicePixelRatio || 1, 1.75);
@@ -282,6 +319,9 @@ function createScene(canvas, plate, sources, calm) {
 
   function draw(now) {
     const item = items[current];
+    const progress = Math.min((now - started) / length, 1);
+    const { program, at } = progress < 1 ? shatter : still;
+    gl.useProgram(program);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, item ? item.art : blank);
     gl.activeTexture(gl.TEXTURE1);
@@ -291,7 +331,7 @@ function createScene(canvas, plate, sources, calm) {
     gl.uniform2f(at.size, canvas.width, canvas.height);
     gl.uniform4f(at.plate, ...box);
     gl.uniform1f(at.shown, item ? 1 : 0);
-    gl.uniform1f(at.progress, started ? ease(Math.min((now - started) / length, 1)) : 1);
+    gl.uniform1f(at.progress, ease(progress));
     gl.uniform1f(at.time, calm.matches ? 0 : now / 1000);
     gl.uniform1f(at.scale, scale);
     gl.uniform1f(at.calm, calm.matches ? 1 : 0);
@@ -305,7 +345,11 @@ function createScene(canvas, plate, sources, calm) {
       pointer.x += (pointer.toX - pointer.x) * 0.05;
       pointer.y += (pointer.toY - pointer.y) * 0.05;
     }
-    draw(performance.now());
+    const now = performance.now();
+    if (now - started < length || now - drawn > IDLE) {
+      draw(now);
+      drawn = now;
+    }
     requestAnimationFrame(frame);
   }
 
@@ -333,6 +377,8 @@ function createScene(canvas, plate, sources, calm) {
   }, { passive: true });
 
   resize();
+  gl.useProgram(shatter.program);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
   requestAnimationFrame(frame);
   return { show, resize };
 }
