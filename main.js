@@ -55,7 +55,9 @@ const link = (href, text, style) => `<a class="pill ${style}" href="${href}" tar
 const total = Object.values(STATS.games).reduce((sum, game) => sum + (game.visits || 0), 0);
 
 function openingSlide() {
-  const checked = new Date(`${STATS.checked}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const date = new Date(`${STATS.checked}T00:00:00`);
+  const ending = { one: "st", two: "nd", few: "rd", other: "th" }[new Intl.PluralRules("en", { type: "ordinal" }).select(date.getDate())];
+  const checked = `${date.getDate()}${ending} ${date.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}`;
   const middle = (GAMES.length - 1) / 2;
   const columns = GAMES.map((game, index) =>
     `<button class="column" type="button" data-go="${index + FIRST_GAME}" style="--i:${Math.abs(index - middle)}" aria-label="${game.name}">
