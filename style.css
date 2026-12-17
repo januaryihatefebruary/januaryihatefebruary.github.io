@@ -77,7 +77,7 @@ h1, h2, .number, .handle { font-family: var(--serif); font-weight: 400; font-opt
 .fade { opacity: 0; transform: translateY(calc(var(--way) * 14px)); }
 .rule { height: 1px; background: var(--ink); opacity: .22; transform: scaleX(0); transform-origin: left; }
 
-.out .rise { transform: translateY(calc(var(--way) * -128%)); transition: transform calc(var(--pace) * .6s) var(--leave) calc(var(--pace) * var(--i, 0) * 9ms); }
+.out .rise { transform: translateY(calc(var(--way) * -175%)); transition: transform calc(var(--pace) * .6s) var(--leave) calc(var(--pace) * var(--i, 0) * 9ms); }
 .out .fade { transform: translateY(calc(var(--way) * -10px)); transition: opacity calc(var(--pace) * .4s), transform calc(var(--pace) * .5s); }
 .out .rule { transform-origin: right; transition: transform .5s var(--leave); }
 .on .rise { transform: none; transition: transform calc(var(--pace) * 1.4s) var(--ease) calc(var(--pace) * (.3s + var(--i, 0) * 32ms)); }
