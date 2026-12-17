@@ -67,7 +67,7 @@ function openingSlide() {
       <h1>${letters("january")}</h1>
       <div class="total">
         <p class="number">${rolling(short(total))}</p>
-        <p class="note fade">Combined visits across games I've worked on<br>Checked ${checked}</p>
+        <p class="note fade">Combined visits across all games I've worked on.<br>Last updated ${checked}</p>
       </div>
     </div>
   </section>`;
