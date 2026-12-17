@@ -1,5 +1,7 @@
 const DISCORD = "onkyokurin";
 const ROBLOX = "https://www.roblox.com/users/394659448/profile";
+const WORK = "https://discord.gg/7K6yVBMPuq";
+const SKILLS = ["Rigging", "Building", "& More"];
 const TWITTER = "https://x.com/januaryihatefeb";
 
 const EMBLEMS = {
@@ -47,13 +49,14 @@ const arrow = `<span class="arrow" aria-hidden="true">${arrowShape}${arrowShape}
 const label = (text) => `<span class="roll"><span>${text}</span><span aria-hidden="true">${text}</span></span>`;
 const link = (href, text, style) => `<a class="pill ${style}" href="${href}" target="_blank" rel="noopener">${label(text)}${arrow}</a>`;
 
+const total = Object.values(STATS.games).reduce((sum, game) => sum + (game.visits || 0), 0);
+
 function openingSlide() {
-  const total = Object.values(STATS.games).reduce((sum, game) => sum + (game.visits || 0), 0);
   const checked = new Date(`${STATS.checked}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const middle = (GAMES.length - 1) / 2;
   const columns = GAMES.map((game, index) =>
     `<button class="column" type="button" data-go="${index + 1}" style="--i:${Math.abs(index - middle)}" aria-label="${game.name}">
-      <span class="pane"><img src="art/${game.slug}.webp" alt=""></span><span class="tag">${game.name}</span>
+      <span class="pane"><img src="art/${game.slug}.webp" alt=""><img class="colour" src="art/${game.slug}.webp" alt=""></span><span class="tag">${game.name}</span>
     </button>`).join("");
   return `<section class="slide opening" aria-label="Opening">
     <div class="columns">${columns}</div>
@@ -67,18 +70,18 @@ function openingSlide() {
   </section>`;
 }
 
-function gameSlide(game, index) {
+function gameSlide(game) {
   const stat = STATS.games[game.universe] || {};
   const figure = !game.place ? [letters("Not public"), "Contribution"]
     : stat.visits ? [rolling(short(stat.visits)), "Visits"]
     : stat.members ? [rolling(short(stat.members)), "Discord members"] : null;
+  const opens = game.place && !game.closed;
   const links = [
-    game.place && link(`https://www.roblox.com/games/${game.place}`, "View on Roblox", "solid"),
-    game.discord && link(`https://discord.gg/${game.discord}`, "Discord", game.place ? "quiet" : "solid")
+    opens && link(`https://www.roblox.com/games/${game.place}`, "View on Roblox", "solid"),
+    game.discord && link(`https://discord.gg/${game.discord}`, "Discord", opens ? "quiet" : "solid")
   ].filter(Boolean);
   return `<section class="slide game" aria-label="${game.name}">
     <div class="info">
-      <p class="count fade">${String(index + 1).padStart(2, "0")} <span>/ ${GAMES.length}</span></p>
       <div class="title">
         <h2>${letters(game.name)}</h2>
         ${game.formerly ? `<p class="note fade">Formerly ${game.formerly}</p>` : ""}
@@ -89,6 +92,20 @@ function gameSlide(game, index) {
         ${links.length ? `<div class="links fade">${links.join("")}</div>` : ""}
       </div>
     </div>
+  </section>`;
+}
+
+function aboutSlide() {
+  const skills = SKILLS.map((skill, order) =>
+    `<li style="--i:${order * 5}"><div class="rule"></div><p>${rising(skill, order * 5)}</p></li>`);
+  return `<section class="slide about" aria-label="About me">
+    <div class="story">
+      <h2>${letters("About me")}</h2>
+      <p class="fade">I'm January, a Roblox developer. I rig and build for games, and I've worked on ${GAMES.length} of them so far, with ${short(total)} visits between them.</p>
+      <p class="fade">Want to see more? My Discord has my full portfolio, and it's the best place to reach me about work.</p>
+      <div class="links fade">${link(WORK, "See my portfolio", "solid")}</div>
+    </div>
+    <ul aria-label="Skills">${skills.join("")}</ul>
   </section>`;
 }
 
@@ -103,20 +120,28 @@ function contactSlide() {
   return `<section class="slide contact" aria-label="Contact"><h2>${letters("Get in touch")}</h2><ul>${items.join("")}</ul></section>`;
 }
 
-stage.innerHTML = openingSlide() + GAMES.map(gameSlide).join("") + contactSlide();
+stage.innerHTML = openingSlide() + GAMES.map(gameSlide).join("") + aboutSlide() + contactSlide();
 const slides = [...stage.children];
 const last = slides.length - 1;
+menu.forEach((button, at) => { button.dataset.go = [0, 1, last - 1, last][at]; });
 track.innerHTML = "<div></div>".repeat(slides.length);
 icons.innerHTML = `${GAMES.map((game, index) =>
   `<button type="button" data-go="${index + 1}" aria-label="${game.name}"><img src="icons/${game.slug}.webp" alt=""></button>`).join("")}<span class="marker"></span>`;
 const buttons = [...icons.querySelectorAll("button")];
 const marker = icons.querySelector(".marker");
+icons.addEventListener("error", ({ target }) => {
+  if (target.dataset.retried) return;
+  target.dataset.retried = true;
+  setTimeout(() => { target.src += "?again"; }, 1500);
+}, true);
 
-const sources = GAMES.map((game) => ({ art: `art/${game.slug}.webp`, haze: `art/${game.slug}-blur.webp` }));
+const sources = GAMES.map((game) => ({ art: `art/${game.slug}.webp`, haze: `art/${game.slug}-blur.webp`, full: `art/${game.slug}-full.webp` }));
 const openedAsFile = location.protocol === "file:";
 const scene = (!openedAsFile && createScene(document.getElementById("scene"), plate, sources, calm)) || createPlainScene(plate, sources);
+const film = createFilm(plate, GAMES.map((game) => game.clip), calm);
 
 let active = -1;
+let changed = -Infinity;
 
 const position = () => scrollY / track.firstElementChild.offsetHeight;
 
@@ -128,11 +153,15 @@ function mark(button, current) {
 function setActive(index) {
   if (index === active) return;
   const forward = index > active;
+  const now = performance.now();
+  const quick = now - changed < 900;
+  changed = now;
   const leaving = slides[active];
   const entering = slides[index];
   active = index;
 
   stage.style.setProperty("--way", forward ? 1 : -1);
+  stage.style.setProperty("--pace", quick ? 0.3 : 0.62);
   slides.forEach((slide) => { if (slide !== leaving) slide.classList.remove("out"); });
   if (leaving) {
     leaving.classList.remove("on");
@@ -143,11 +172,12 @@ function setActive(index) {
   entering.classList.remove("reset");
   entering.classList.add("on");
 
-  const inGames = index > 0 && index < last;
+  const inGames = index > 0 && index <= GAMES.length;
   document.body.classList.toggle("in-games", inGames);
-  scene.show(inGames ? index - 1 : -1, forward);
+  scene.show(inGames ? index - 1 : -1, forward, quick);
+  film.show(index - 1, forward);
 
-  const section = index === 0 ? 0 : index === last ? 2 : 1;
+  const section = index === 0 ? 0 : inGames ? 1 : index === last ? 3 : 2;
   menu.forEach((button, at) => mark(button, at === section));
   buttons.forEach((button, at) => mark(button, at === index - 1));
   const current = buttons[index - 1];
@@ -175,7 +205,8 @@ addEventListener("wheel", (event) => {
     wheel.push = 0;
   }, 140);
   const strength = event.deltaMode ? event.deltaY * 33 : event.deltaY;
-  if (wheel.turned && (event.timeStamp - wheel.turnedAt < 1100 || Math.abs(strength) < 40)) return;
+  const notch = event.wheelDeltaY % 120 === 0 && Math.abs(strength) >= 80;
+  if (wheel.turned && (event.timeStamp - wheel.turnedAt < (notch ? 140 : 700) || Math.abs(strength) < 40)) return;
   if (wheel.turned) wheel.push = 0;
   wheel.push += strength;
   if (Math.abs(wheel.push) < 30) return;

@@ -186,8 +186,7 @@ function createScene(canvas, plate, sources, calm) {
     return made;
   }
 
-  function load(url) {
-    const made = texture();
+  function load(url, made = texture()) {
     const image = new Image();
     image.onload = () => {
       gl.activeTexture(gl.TEXTURE0);
@@ -198,7 +197,7 @@ function createScene(canvas, plate, sources, calm) {
     return made;
   }
 
-  const items = sources.map(({ art, haze }) => ({ art: load(art), haze: load(haze) }));
+  const items = sources.map(({ art, haze, full }) => ({ art: load(art), haze: load(haze), full }));
   const blank = texture();
   const before = texture();
   const pointer = { x: 0, y: 0, toX: 0, toY: 0 };
@@ -217,6 +216,15 @@ function createScene(canvas, plate, sources, calm) {
     const bounds = plate.getBoundingClientRect();
     box = [bounds.left, bounds.top, bounds.width, bounds.height].map((value) => value * scale);
   }
+
+  function sharpen(index) {
+    const item = items[index];
+    if (!item?.full || box[2] < 800) return;
+    load(item.full, item.art);
+    item.full = null;
+  }
+
+  let settled = setTimeout(() => sharpen(0), 2600);
 
   function draw(now) {
     const item = items[current];
@@ -247,14 +255,20 @@ function createScene(canvas, plate, sources, calm) {
     requestAnimationFrame(frame);
   }
 
-  function show(index, forward) {
+  function show(index, forward, quick) {
     if (index === current) return;
     const now = performance.now();
     draw(now);
     gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB, 0, 0, canvas.width, canvas.height, 0);
     current = index;
     started = now;
-    length = calm.matches ? 300 : 2300;
+    length = calm.matches ? 300 : quick ? 420 : 1250;
+    sharpen(index);
+    clearTimeout(settled);
+    settled = setTimeout(() => {
+      sharpen(index + 1);
+      sharpen(index - 1);
+    }, length + 300);
     origin = [box[0] + box[2], forward ? box[1] + box[3] : box[1]];
   }
 
@@ -270,7 +284,7 @@ function createScene(canvas, plate, sources, calm) {
 }
 
 function createPlainScene(plate, sources) {
-  plate.innerHTML = sources.map(({ art }) => `<img src="${art}" alt="">`).join("");
+  plate.innerHTML = sources.map(({ full }) => `<img src="${full}" alt="" loading="lazy">`).join("");
   const images = [...plate.children];
   return {
     show: (index) => images.forEach((image, at) => image.classList.toggle("on", at === index)),
