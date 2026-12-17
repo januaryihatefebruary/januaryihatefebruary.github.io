@@ -7,7 +7,7 @@ const SKILLS = [
   { name: "Rigging", time: "2 years", detail: "Characters, creatures and props, set up to move cleanly and ready to animate." },
   { name: "Modeling", time: "1.5 years", detail: "Characters, creatures and props, kept light enough to run well in game." },
   { name: "Building", time: "1 year", detail: "Maps and environments, from the first layout to the finished detail." },
-  { name: "Engineering", detail: "Scripting and the systems that make everything work together in game." }
+  { name: "Engineering", time: "4 years", detail: "Started in high school. Planning, problem solving and working out how things fit together." }
 ];
 const FIRST_GAME = 2;
 const TWITTER = "https://x.com/januaryihatefeb";
@@ -107,7 +107,7 @@ function gameSlide(game) {
 
 function aboutSlide() {
   const skills = SKILLS.map(({ name, time, detail }, order) =>
-    `<li style="--i:${order * 5}"><div class="rule"></div><p class="skill">${rising(name, order * 5)}</p>${time ? `<p class="note fade">${time}</p>` : ""}<p class="detail fade">${detail}</p></li>`);
+    `<li style="--i:${order * 5}"><div class="rule"></div><p class="skill">${rising(name, order * 5)}</p><p class="note fade">${time}</p><p class="detail fade">${detail}</p></li>`);
   return `<section class="slide about" aria-label="About me">
     <div class="story">
       <h2>${letters("About me")}</h2>
