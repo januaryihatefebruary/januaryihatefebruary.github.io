@@ -7,7 +7,7 @@ const SKILLS = [
   { name: "Rigging", time: "2 years", detail: "Characters, creatures and props, set up to move cleanly and ready to animate." },
   { name: "Modeling", time: "1.5 years", detail: "Characters, creatures and props, kept light enough to run well in game." },
   { name: "Building", time: "1 year", detail: "Maps and environments, from the first layout to the finished detail." },
-  { name: "Engineering", time: "4 years", detail: "Started in high school. Planning, problem solving and working out how things fit together." }
+  { name: "Engineering", time: "4 years", detail: "Started in high school. Planning, solving problems and making parts fit." }
 ];
 const FIRST_GAME = 2;
 const TWITTER = "https://x.com/januaryihatefeb";
