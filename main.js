@@ -246,6 +246,13 @@ function copyWithSelection() {
   return copied;
 }
 
+const home = document.querySelector(".home");
+home.addEventListener("pointerenter", () => {
+  const strokes = home.getAnimations({ subtree: true }).filter((animation) => animation.animationName === "draw");
+  if (strokes.some((stroke) => stroke.playState === "running")) return;
+  strokes.forEach((stroke) => stroke.play());
+});
+
 const live = document.querySelector(".live");
 async function refreshPresence() {
   if (document.hidden) return;
