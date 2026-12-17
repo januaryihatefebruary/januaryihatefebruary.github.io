@@ -203,7 +203,9 @@ h3 { font: inherit; }
 .picker [aria-pressed="true"]::after { transform: none; transform-origin: left; }
 .showcase .note { margin-top: 14px; }
 @keyframes appear { from { opacity: 0; } }
-.contact h2 { position: absolute; left: var(--edge); top: 14vh; font-size: min(10.5vw, 21vh); line-height: 1; letter-spacing: -.03em; }
+.contact .head { position: absolute; left: var(--edge); right: var(--edge); top: 14vh; }
+.contact h2 { width: fit-content; }
+.contact h2 { position: relative; font-size: min(10.5vw, 21vh); line-height: 1; letter-spacing: -.03em; }
 .contact ul { position: absolute; inset: auto var(--edge) 5vh; }
 .contact li { position: relative; display: grid; grid-template-columns: 1fr 2fr 190px; align-items: center; min-height: 13.5vh; transition: opacity .8s; }
 .contact .note { display: flex; align-items: center; gap: 12px; }
@@ -216,6 +218,7 @@ h3 { font: inherit; }
 .live[data-state="online"]::before { background: #3ddc84; }
 .live[data-state="idle"]::before { background: #f0b232; }
 .live[data-state="dnd"]::before { background: var(--red); }
+.clock { margin-top: 2.4vh; text-wrap: balance; color: #d3d7db; font-size: clamp(14px, 1.1vw, 19px); }
 .contact .rule { position: absolute; inset: 0 0 auto; }
 .contact .handle { position: relative; justify-self: start; }
 .contact .cut { overflow: visible; }
@@ -287,7 +290,8 @@ h3 { font: inherit; }
   .card { --size: 84px; min-height: 258px; }
   .actions a { min-height: 44px; }
   .picker { justify-content: space-between; gap: 8px; max-width: 420px; margin-top: 6px; }
-  .contact h2 { font-size: min(19vw, 15vh); top: 110px; }
+  .contact .head { top: 110px; }
+  .contact h2 { font-size: min(19vw, 15vh); }
   .contact ul { bottom: 40px; }
   .contact li { grid-template-columns: 1fr auto; padding: 20px 0; min-height: 0; }
   .contact li .note { grid-column: 1 / -1; }
@@ -303,6 +307,7 @@ h3 { font: inherit; }
   .body { font-size: 14px; line-height: 1.45; }
   .story > p, .portrait { max-height: 140px; transition: max-height .7s var(--ease), margin .7s var(--ease), opacity .4s, clip-path .9s var(--ease); }
   .reading .story > p, .reading .portrait { max-height: 0; opacity: 0; margin-block: 0; }
+  .contact h2 { font-size: min(13vw, 9vh); }
 }
 
 @media (max-width: 760px) and (max-aspect-ratio: 7/5) and (max-height: 640px) {
@@ -325,7 +330,9 @@ h3 { font: inherit; }
   .project .links { display: none; }
   .showcase { margin-top: 20px; }
   .card { --size: 72px; min-height: 254px; padding: 14px; }
-  .contact h2 { top: 80px; }
+  .contact .head { top: 76px; }
+  .contact h2 { font-size: min(13vw, 9vh); }
+  .clock { margin-top: 8px; font-size: 14px; }
   .contact ul { bottom: 16px; }
   .contact li { padding: 12px 0; }
   .handle { font-size: min(25px, 6.2vw); }
@@ -370,9 +377,32 @@ h3 { font: inherit; }
   .picker { gap: 8px; justify-content: space-between; margin-top: 0; }
   .picker button { font-size: 14px; }
   .showcase .note { margin-top: 6px; }
-  .contact h2 { top: 50px; font-size: 17vh; }
+  .contact .head { top: 50px; display: flex; align-items: baseline; gap: 4vw; }
+  .contact h2 { font-size: 14vh; }
+  .clock { margin: 0; font-size: 13px; white-space: nowrap; }
   .contact ul { bottom: 8px; }
-  .contact li { min-height: 17vh; }
+  .contact li { min-height: 16vh; }
+}
+
+@media (pointer: coarse) {
+  .tab { min-height: 44px; }
+}
+
+@media (max-width: 340px) {
+  .menu { gap: 11px; }
+  .menu button { font-size: 13px; }
+  .emblem { width: 34px; height: 34px; }
+  h1 { font-size: 20vw; }
+  .total { gap: 12px; }
+  .total .number { font-size: 36px; }
+  .portrait { display: none; }
+  .contact li { grid-template-columns: 1fr; gap: 6px; }
+  .contact li > div:last-child { justify-self: start; }
+  .handle { font-size: 8.4vw; }
+  .contact .head { top: 76px; }
+  .contact h2 { font-size: 16vw; }
+  .contact ul { bottom: 14px; }
+  .contact li { padding: 12px 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
