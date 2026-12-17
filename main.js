@@ -129,13 +129,13 @@ function projectSlide() {
   return `<section class="slide project" aria-label="Projects">
     <div class="story">
       <h2>${letters("January's Life")}</h2>
-      <p class="fade">My own custom Discord presence. It shows when I'm streaming, playing a game, working in Studio, or have a song or video on.</p>
+      <p class="fade">I made my own Discord status. If I'm streaming, in a game, in Studio or just listening to something, it's on my profile.</p>
       <div class="links fade">${link(`https://discord.com/users/${DISCORD_ID}`, "See my Discord", "solid")}</div>
     </div>
     <div class="showcase">
       <div class="card"></div>
       <div class="picker fade"></div>
-      <p class="note fade">Tap one to see what it shows</p>
+      <p class="note fade" hidden>Live from my Discord right now</p>
     </div>
   </section>`;
 }
