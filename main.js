@@ -126,21 +126,6 @@ function aboutSlide() {
   </section>`;
 }
 
-function projectSlide() {
-  return `<section class="slide project" aria-label="Projects">
-    <div class="story">
-      <h2>${letters("January's Life")}</h2>
-      <p class="fade">I made my own Discord status. If I'm streaming, in a game, in Studio or just listening to something, it's on my profile.</p>
-      <div class="links fade">${link(`https://discord.com/users/${DISCORD_ID}`, "See my Discord", "solid")}</div>
-    </div>
-    <div class="showcase">
-      <div class="card"></div>
-      <div class="picker fade"></div>
-      <p class="note fade" hidden>Live from my Discord right now</p>
-    </div>
-  </section>`;
-}
-
 function contactSlide() {
   const rows = [
     ["Discord", `@${DISCORD}`, `<div class="links">${link(`https://discord.com/users/${DISCORD_ID}`, "Add me", "solid")}<button class="pill quiet" type="button" data-copy aria-label="Copy Discord username">${label("Copy")}</button></div>`],
@@ -152,14 +137,13 @@ function contactSlide() {
   return `<section class="slide contact" aria-label="Contact"><div class="head"><h2>${letters("Get in touch")}</h2><p class="clock fade"></p></div><ul>${items.join("")}</ul></section>`;
 }
 
-stage.innerHTML = openingSlide() + aboutSlide() + GAMES.map(gameSlide).join("") + projectSlide() + contactSlide();
+stage.innerHTML = openingSlide() + aboutSlide() + GAMES.map(gameSlide).join("") + contactSlide();
 const slides = [...stage.children];
 const last = slides.length - 1;
 const GAMES_SECTION = 2;
-const PROJECT = last - 1;
 let seen = FIRST_GAME;
-const sectionOf = (index) => index < PROJECT ? Math.min(index, GAMES_SECTION) : index - PROJECT + GAMES_SECTION + 1;
-const slideOf = (section) => [0, 1, seen, PROJECT, last][section];
+const sectionOf = (index) => index < last ? Math.min(index, GAMES_SECTION) : GAMES_SECTION + 1;
+const slideOf = (section) => [0, 1, seen, last][section];
 menu.forEach((button, at) => { button.dataset.section = at; });
 track.innerHTML = "<div></div>".repeat(menu.length);
 
@@ -183,7 +167,6 @@ const openedAsFile = location.protocol === "file:";
 const scene = (!openedAsFile && createScene(document.getElementById("scene"), plate, sources, calm)) || createPlainScene(plate, sources);
 const film = createFilm(plate, GAMES.map((game) => game.clip), calm);
 plate.append(flip);
-const presence = createPresence(stage.querySelector(".card"), stage.querySelector(".picker"), stage.querySelector(".showcase .note"), calm);
 
 let active = -1;
 let changed = -Infinity;
@@ -222,7 +205,6 @@ function setActive(index) {
   document.body.classList.toggle("in-games", inGames);
   scene.show(inGames ? game : index === last ? SUNSET : -1, forward, quick);
   film.show(game, forward);
-  presence.show(index === PROJECT);
 
   if (inGames) seen = index;
   const section = sectionOf(index);
@@ -315,14 +297,10 @@ async function refreshPresence() {
   if (document.hidden) return;
   const response = await fetch(`https://api.lanyard.rest/v1/users/${DISCORD_ID}`).catch(() => null);
   live.hidden = !response?.ok;
-  if (live.hidden) {
-    presence.update([]);
-    return;
-  }
+  if (live.hidden) return;
   const { data } = await response.json();
   live.dataset.state = data.discord_status;
   live.textContent = PRESENCE[data.discord_status];
-  presence.update(data.activities);
 }
 refreshPresence();
 setInterval(refreshPresence, 60000);
