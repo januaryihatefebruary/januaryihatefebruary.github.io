@@ -130,84 +130,185 @@ const CUT = `${SCENE}
 uniform sampler2D before;
 uniform float calm;
 
-const vec3 STEEL = vec3(0.42, 0.70, 1.0);
-const vec3 FROST = vec3(0.86, 0.94, 1.0);
+const vec3 STEEL = vec3(0.36, 0.66, 1.0);
+const vec3 FROST = vec3(0.90, 0.96, 1.0);
+const float BREAK = 0.52;
+const float GRID = 0.21;
 
-vec3 world(vec2 q) {
-  float r = length(q - vec2(0.28, -0.04));
-  vec3 color = mix(vec3(0.008, 0.011, 0.020), vec3(0.026, 0.044, 0.082), exp(-r * 1.7));
-  color += STEEL * 0.05 * exp(-r * 4.5);
-  color += STEEL * 0.05 * exp(-abs(r - 0.36) * 120.0) + STEEL * 0.025 * exp(-abs(r - 0.44) * 260.0);
-  float grain = noise(vec2(dot(q, vec2(0.80, 0.60)) * 2.6, dot(q, vec2(-0.60, 0.80)) * 46.0));
-  return color * (0.82 + 0.36 * grain);
+vec2 focus() {
+  float aspect = size.x / size.y;
+  float wide = smoothstep(0.9, 1.3, aspect);
+  return mix(vec2(aspect * 0.62, 0.50), vec2(aspect * 0.73, 0.37), wide);
+}
+
+float reach() {
+  return mix(0.17, 0.25, smoothstep(0.9, 1.3, size.x / size.y));
+}
+
+vec3 world(vec2 q, vec2 f) {
+  float r = length(q - f);
+  vec3 color = mix(vec3(0.006, 0.008, 0.015), vec3(0.020, 0.033, 0.064), exp(-r * 2.4));
+  float grain = noise(vec2(dot(q, vec2(0.8, 0.6)) * 3.0, dot(q, vec2(-0.6, 0.8)) * 42.0));
+  return color * (0.84 + 0.32 * grain);
+}
+
+vec3 frozen(vec2 q, float t) {
+  vec2 uv = vec2(q.x * size.y / size.x, q.y);
+  vec3 seen = pick(before, vec2(uv.x, 1.0 - uv.y)).rgb;
+  float grey = dot(seen, vec3(0.3, 0.59, 0.11));
+  vec3 cold = vec3(grey) * vec3(0.50, 0.70, 1.0) * 0.95 + vec3(0.004, 0.008, 0.02);
+  return mix(seen, cold, smoothstep(0.0, 0.10, t));
+}
+
+vec3 slashes(vec2 q, float t, float seed, float total, float waves, vec2 f, float radius, float px) {
+  vec3 light = vec3(0.0);
+  float aspect = size.x / size.y;
+  for (int index = 0; index < 48; index++) {
+    float i = float(index);
+    if (i >= total) break;
+    float h1 = hash(vec2(i, seed + 1.3));
+    float h2 = hash(vec2(i, seed + 2.9));
+    float begin = waves > 0.5 ? 0.07 + floor(i / 16.0) * 0.115 + h1 * 0.10 : h1 * 0.22;
+    float age = t - begin;
+    if (age < 0.0) continue;
+    bool inner = waves < 0.5 || h2 < 0.64;
+    vec2 spot = vec2(hash(vec2(i, seed + 4.1)), hash(vec2(i, seed + 5.7)));
+    vec2 centre = inner ? f + (spot - 0.5) * radius * 1.4 : spot * vec2(aspect, 1.0);
+    float span = inner ? radius * (0.45 + 0.8 * hash(vec2(i, seed + 6.3))) : 0.30 + 0.55 * hash(vec2(i, seed + 6.3));
+    float angle = hash(vec2(i, seed + 7.9)) * 3.14159;
+    vec2 along = vec2(cos(angle), sin(angle));
+    vec2 rel = q - centre;
+    float d = dot(rel, vec2(-along.y, along.x));
+    if (abs(d) > px * 34.0) continue;
+    float run = dot(rel, along) * (hash(vec2(i, seed + 9.1)) > 0.5 ? 1.0 : -1.0);
+    float head = mix(-span, span, clamp(age / 0.016, 0.0, 1.0));
+    if (run > head || abs(run) > span) continue;
+    float taper = 1.0 - (run / span) * (run / span);
+    float fresh = exp(-age / 0.03);
+    float core = exp(-pow(d / (px * (0.45 + 2.2 * taper * (0.45 + fresh))), 2.0));
+    float glow = exp(-abs(d) / (px * (3.5 + 11.0 * fresh)));
+    light += taper * (FROST * core * (0.40 + 1.9 * fresh) + STEEL * glow * (0.10 + 0.8 * fresh));
+  }
+  return light;
+}
+
+vec3 stage(vec2 q, float t, vec2 f, float radius, float px) {
+  vec3 color = frozen(q, t);
+  float r = radius * smoothstep(0.03, 0.26, t);
+  float dist = length(q - f);
+  if (r > 0.001) {
+    float inside = smoothstep(r, r - px * 2.0, dist);
+    vec2 lens = f + (q - f) * (0.72 + 0.28 * (dist / r) * (dist / r));
+    vec3 bent = frozen(lens, t) * vec3(0.30, 0.46, 0.82) * 0.55;
+    color = mix(color, bent, inside * 0.9);
+    float edge = abs(dist - r);
+    color += FROST * exp(-edge / (px * 1.4)) * 0.75 + STEEL * exp(-edge / (px * 16.0)) * 0.30;
+  }
+  return color + slashes(q, t, 0.0, 48.0, 1.0, f, radius, px);
+}
+
+vec2 corner(vec2 id) {
+  return (id + (vec2(hash(id + 2.1), hash(id + 5.3)) - 0.5) * 0.85) * GRID;
+}
+
+float side(vec2 u, vec2 v, vec2 at, float turn) {
+  vec2 run = v - u;
+  return turn * (run.x * (at.y - u.y) - run.y * (at.x - u.x)) / length(run);
+}
+
+vec3 burst(vec2 q, vec2 f, float radius, float px) {
+  float round = floor(time / 6.5);
+  float u = mod(time, 6.5) / 1.4;
+  if (u >= 1.0) return vec3(0.0);
+  vec2 c = f + (vec2(hash(vec2(round, 1.7)), hash(vec2(round, 2.3))) - 0.5) * radius * 0.4;
+  float r = radius * 0.6 * smoothstep(0.0, 0.18, u);
+  float fade = 1.0 - smoothstep(0.45, 1.0, u);
+  float edge = abs(length(q - c) - r);
+  vec3 light = FROST * exp(-edge / (px * 1.4)) * 0.45 + STEEL * exp(-edge / (px * 14.0)) * 0.16;
+  return (light + slashes(q, u, round * 7.0 + 3.0, 9.0, 0.0, c, radius * 0.6, px) * 0.8) * fade;
 }
 
 void main() {
   vec2 at = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
-  vec2 p = (at - size * 0.5) / size.y;
-  float pixel = scale / size.y;
-  float reach = 0.5 * length(vec2(size.x / size.y, 1.0)) + 0.05;
+  vec2 q = at / size.y;
+  float px = scale / size.y;
   float t = calm > 0.5 ? 1.0 : progress;
+  vec2 f = focus() + pointer * vec2(-0.012, -0.008);
+  float radius = reach();
+  vec3 color = world(q, f);
+  float aspect = size.x / size.y;
 
-  float sig = 0.0;
-  vec2 apart = vec2(0.0);
-  float crack = 9.0;
-  vec3 light = vec3(0.0);
-
-  for (int index = 0; index < 13; index++) {
-    float i = float(index);
-    vec2 centre = (vec2(hash(vec2(i, 1.3)), hash(vec2(i, 7.9))) - 0.5) * vec2(size.x / size.y * 0.95, 0.75);
-    float angle = (hash(vec2(i, 4.1)) - 0.5) * 2.7;
-    vec2 along = vec2(cos(angle), sin(angle));
-    vec2 across = vec2(-along.y, along.x);
-    float run = dot(p - centre, along) * (hash(vec2(i, 9.2)) > 0.5 ? 1.0 : -1.0);
-    float d = dot(p - centre, across) - (hash(vec2(i, 3.7)) - 0.5) * 0.32 * run * run;
-    sig = sig * 2.0 + step(0.0, d);
-    apart += across * sign(d) * (0.5 + hash(vec2(i, 2.2)));
-    crack = min(crack, abs(d));
-
-    float begin = 0.07 + i * 0.027;
-    float drawn = clamp((t - begin) / 0.065, 0.0, 1.0);
-    if (drawn <= 0.0) continue;
-    float head = mix(-reach, reach, 1.0 - pow(1.0 - drawn, 3.0));
-    float visible = step(run, head);
-    float taper = clamp(1.0 - pow(run / reach, 2.0), 0.0, 1.0);
-    float fresh = 1.0 - smoothstep(0.0, 0.10, t - begin - 0.065);
-    float core = exp(-pow(d / (pixel * (0.55 + 1.8 * taper * taper * (0.35 + fresh))), 2.0));
-    float glow = exp(-abs(d) / (pixel * (3.0 + 9.0 * fresh))) * taper * taper;
-    float tip = drawn < 1.0 ? exp(-length(vec2(run - head, d * 3.0)) / (pixel * 26.0)) : 0.0;
-    float sweep = fract(time * 0.07 + hash(vec2(i, 5.5)) * 9.0);
-    float glint = exp(-pow((run - mix(-reach, reach, sweep)) / 0.07, 2.0)) * exp(-abs(d) / (pixel * 5.0)) * step(0.5, hash(vec2(i, 6.6))) * smoothstep(0.7, 1.0, t);
-    light += visible * (FROST * core * (0.26 + 1.1 * fresh) + STEEL * glow * (0.05 + 0.35 * fresh)) + FROST * tip * 1.6 + FROST * glint * 0.55;
+  if (calm > 0.5) {
+    finish(mix(pick(before, gl_FragCoord.xy / size).rgb, color, progress));
+    return;
   }
 
-  float pane = hash(vec2(sig, 3.1));
-  float settle = smoothstep(0.50, 0.75, t);
-  vec2 shift = apart * 0.0016 * settle + pointer * (pane - 0.5) * 0.022 * settle;
-  vec3 color = world(p - shift);
-  float facet = dot(p, normalize(vec2(hash(vec2(sig, 8.4)), hash(vec2(sig, 1.9))) - 0.5));
-  color *= 0.62 + 0.80 * pane + facet * 0.55;
-  color += STEEL * 0.030 * smoothstep(0.72, 1.0, pane);
-  color *= 1.0 - 0.7 * exp(-crack / (pixel * 2.2)) * settle;
+  if (t >= 1.0) color += burst(q, f, radius, px);
 
-  vec3 old = pick(before, gl_FragCoord.xy / size).rgb;
-  if (calm < 0.5) {
-    float fall = smoothstep(0.53, 0.92, t);
-    vec2 drop = normalize(apart + 0.0001) * (0.012 * step(0.53, t) + 0.12 * pow(fall, 1.6)) * (0.6 + pane) + vec2(0.0, 0.55) * fall * fall * (0.5 + pane);
-    vec2 from = (at / size.y - drop) * size.y / size;
-    vec3 frozen = pick(before, vec2(from.x, 1.0 - from.y)).rgb;
-    float grey = dot(frozen, vec3(0.3, 0.59, 0.11));
-    frozen = mix(frozen, vec3(grey) * vec3(0.55, 0.74, 1.0), smoothstep(0.0, 0.12, t) * 0.85);
-    float kept = 1.0 - smoothstep(0.62 + pane * 0.14, 0.82 + pane * 0.16, t);
-    color = mix(color, frozen, kept);
+  if (t < BREAK) {
+    color = stage(q, t, f, radius, px);
+    float cracking = smoothstep(BREAK - 0.07, BREAK, t);
+    if (cracking > 0.0) {
+      vec2 cell = floor(q / GRID);
+      float crack = 9.0;
+      for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+          vec2 id = cell + vec2(float(x), float(y));
+          vec2 a = corner(id), b = corner(id + vec2(1.0, 0.0)), c = corner(id + vec2(1.0, 1.0)), d = corner(id + vec2(0.0, 1.0));
+          crack = min(crack, abs(side(a, b, q, 1.0)));
+          crack = min(crack, abs(side(a, d, q, 1.0)));
+          crack = min(crack, abs(hash(id + 0.7) > 0.5 ? side(b, d, q, 1.0) : side(a, c, q, 1.0)));
+        }
+      }
+      float reachable = 0.35 + 0.65 * exp(-length(q - f) * 1.6);
+      color += (FROST * exp(-crack / (px * 0.9)) * 0.6 + STEEL * exp(-crack / (px * 6.0)) * 0.1) * cracking * reachable;
+    }
+  } else {
+    vec2 cell = floor(q / GRID);
+    float best = -1.0;
+    vec2 from = q;
+    float rim = 9.0;
+    float tilt = 0.0;
+    for (int y = -3; y <= 1; y++) {
+      for (int x = -1; x <= 1; x++) {
+        vec2 id = cell + vec2(float(x), float(y));
+        vec2 a = corner(id), b = corner(id + vec2(1.0, 0.0)), c = corner(id + vec2(1.0, 1.0)), d = corner(id + vec2(0.0, 1.0));
+        bool flip = hash(id + 0.7) > 0.5;
+        for (int part = 0; part < 2; part++) {
+          vec2 p1 = a, p2 = b, p3 = c;
+          if (flip) { p3 = d; if (part == 1) { p1 = b; p2 = c; p3 = d; } }
+          else if (part == 1) { p2 = c; p3 = d; }
+          vec2 middle = (p1 + p2 + p3) / 3.0;
+          float h = hash(id + float(part) * 3.1 + 0.3);
+          float s = clamp((t - BREAK - 0.14 * length(middle - f) - h * 0.05) / 0.40, 0.0, 1.0);
+          if (s <= best) continue;
+          vec2 move = normalize(middle - f + 0.0001) * 0.11 * s + vec2(0.0, 0.52 * s * s);
+          float turn = (h - 0.5) * 2.6 * s;
+          float grow = 1.0 + 0.45 * s;
+          vec2 local = (q - middle - move) / grow;
+          vec2 src = middle + mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * local;
+          float wind = sign((p2.x - p1.x) * (p3.y - p1.y) - (p2.y - p1.y) * (p3.x - p1.x));
+          float e = min(min(side(p1, p2, src, wind), side(p2, p3, src, wind)), side(p3, p1, src, wind));
+          if (e < 0.0) continue;
+          best = s;
+          from = src;
+          rim = e * grow;
+          tilt = turn + h * 6.28;
+        }
+      }
+    }
+    if (best >= 0.0) {
+      vec3 shard = stage(from, BREAK - 0.001, f, radius, px);
+      shard *= 0.85 + 0.55 * max(sin(tilt * 2.2), 0.0) * best;
+      shard += FROST * exp(-rim / (px * 1.1)) * 0.75 + STEEL * exp(-rim / (px * 7.0)) * 0.16;
+      color = mix(color, shard, 1.0 - smoothstep(0.42, 0.85, best));
+    }
   }
 
-  color += light;
-  float flash = exp(-pow((t - 0.525) / 0.012, 2.0)) * (1.0 - calm);
-  color = mix(color, FROST * 0.8 - color * 0.85, flash * 0.6);
-  color *= 1.0 - 0.35 * smoothstep(0.5, 1.2, length(p * vec2(0.8, 1.0)));
-
-  finish(calm > 0.5 ? mix(old, color, progress) : color);
+  float flash = exp(-pow((t - BREAK) / 0.011, 2.0));
+  color = mix(color, FROST * 0.85 - color * 0.8, flash * 0.65);
+  color *= 1.0 - 0.35 * smoothstep(0.5, 1.2, length((q - vec2(aspect, 1.0) * 0.5) * vec2(0.8, 1.0)));
+  finish(color);
 }`;
 
 const SHATTER = `${SCENE}
@@ -363,7 +464,7 @@ const IDLE = 15;
 const ARRIVAL = 1700;
 const DEPARTURE = 900;
 const SLASHED = -2;
-const SEVER = 2400;
+const SEVER = 2600;
 
 const ease = (x) => 1 - (1 - x) ** 1.7;
 
