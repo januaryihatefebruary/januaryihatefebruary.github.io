@@ -11,7 +11,6 @@ const SKILLS = [
 ];
 const FIRST_GAME = 2;
 const TWITTER = "https://x.com/januaryihatefeb";
-const HOLD = 1500;
 const TIME_ZONE = "America/Chicago";
 
 const EMBLEMS = {
@@ -171,7 +170,6 @@ plate.append(flip);
 
 let active = -1;
 let changed = -Infinity;
-let arrival = 0;
 
 const position = () => scrollY / track.firstElementChild.offsetHeight;
 
@@ -200,15 +198,12 @@ function setActive(index) {
   entering.classList.add("reset");
   entering.getBoundingClientRect();
   entering.classList.remove("reset");
-  clearTimeout(arrival);
-  const arrive = () => entering.classList.add("on");
-  if (index === last && !quick && !calm.matches) arrival = setTimeout(arrive, HOLD);
-  else arrive();
+  entering.classList.add("on");
 
   const game = index - FIRST_GAME;
   const inGames = game in GAMES;
   document.body.classList.toggle("in-games", inGames);
-  scene.show(inGames ? game : index === last ? RISEN : -1, forward, quick);
+  scene.show(inGames ? game : index === last ? SUNSET : -1, forward, quick);
   film.show(game, forward, index === 1 ? seen - FIRST_GAME : -1);
 
   if (inGames) seen = index;
