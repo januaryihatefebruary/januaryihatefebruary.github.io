@@ -11,7 +11,7 @@ const SKILLS = [
 ];
 const FIRST_GAME = 2;
 const TWITTER = "https://x.com/januaryihatefeb";
-const HOLD = 1650;
+const HOLD = 1500;
 const TIME_ZONE = "America/Chicago";
 
 const EMBLEMS = {
@@ -208,7 +208,7 @@ function setActive(index) {
   const game = index - FIRST_GAME;
   const inGames = game in GAMES;
   document.body.classList.toggle("in-games", inGames);
-  scene.show(inGames ? game : index === last ? SLASHED : -1, forward, quick);
+  scene.show(inGames ? game : index === last ? RISEN : -1, forward, quick);
   film.show(game, forward, index === 1 ? seen - FIRST_GAME : -1);
 
   if (inGames) seen = index;
