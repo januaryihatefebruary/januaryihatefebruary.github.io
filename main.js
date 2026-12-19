@@ -11,7 +11,7 @@ const SKILLS = [
 ];
 const FIRST_GAME = 2;
 const TWITTER = "https://x.com/januaryihatefeb";
-const HOLD = 1300;
+const HOLD = 1650;
 const TIME_ZONE = "America/Chicago";
 
 const EMBLEMS = {
