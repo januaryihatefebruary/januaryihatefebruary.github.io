@@ -131,15 +131,14 @@ uniform sampler2D before;
 uniform float calm;
 
 const float PI = 3.14159265;
-const vec2 HEART = vec2(0.0, 0.12);
+const vec2 HEART = vec2(0.0, 0.18);
 
-vec3 fire(float h) {
-  h = clamp(h, 0.0, 1.2);
-  vec3 color = mix(vec3(0.10, 0.01, 0.01), vec3(0.62, 0.05, 0.05), smoothstep(0.0, 0.25, h));
-  color = mix(color, vec3(0.95, 0.20, 0.06), smoothstep(0.2, 0.5, h));
-  color = mix(color, vec3(1.0, 0.55, 0.14), smoothstep(0.45, 0.75, h));
-  color = mix(color, vec3(1.0, 0.85, 0.45), smoothstep(0.7, 0.95, h));
-  return mix(color, vec3(1.0, 0.98, 0.88), smoothstep(0.95, 1.2, h));
+vec3 light(float h) {
+  h = clamp(h, 0.0, 1.3);
+  vec3 color = mix(vec3(0.35, 0.08, 0.02), vec3(0.95, 0.42, 0.10), smoothstep(0.0, 0.35, h));
+  color = mix(color, vec3(1.0, 0.78, 0.32), smoothstep(0.3, 0.65, h));
+  color = mix(color, vec3(1.0, 0.94, 0.62), smoothstep(0.6, 0.9, h));
+  return mix(color, vec3(1.0, 0.99, 0.92), smoothstep(0.9, 1.3, h));
 }
 
 float fbm(vec2 p) {
@@ -153,44 +152,44 @@ float fbm(vec2 p) {
   return sum;
 }
 
-vec4 feather(vec2 p, vec2 root, float angle, float len, float wide, float bend, float shape, float wave) {
+float feather(vec2 p, vec2 root, float angle, float len, float wide, float bend, float shape, float wave) {
   vec2 dir = vec2(cos(angle), sin(angle));
   vec2 rel = p - root;
   float x = dot(rel, dir);
   float y = dot(rel, vec2(-dir.y, dir.x));
   float s = clamp(x / len, 0.0, 1.0);
-  y -= bend * len * s * s + wave * sin(s * 7.0 - time * 1.8 + root.x * 9.0) * s * len;
+  y -= bend * len * s * s + wave * sin(s * 6.0 - time * 1.6 + root.x * 9.0) * s * len;
   float w = wide * len * pow(max(sin(PI * pow(s, shape)), 0.0), 0.7) + 0.002;
-  float e = max(abs(y) - w, max(-x, x - len));
-  return vec4(e, s, y / w, x);
+  return max(abs(y) - w, max(-x, x - len));
 }
 
 vec2 arm(float s) {
-  vec2 a = vec2(0.07, 0.32), m = vec2(0.46, 0.40), c = vec2(0.86, 0.86);
+  vec2 a = vec2(0.07, 0.30), m = vec2(0.62, 0.62), c = vec2(1.30, 0.86);
   return mix(mix(a, m, s), mix(m, c, s), s);
 }
 
-vec3 paint(vec4 f, float heat, float px, float barbs, float n) {
-  float s = f.y;
-  float v = f.z;
-  float barb = 0.5 + 0.5 * sin((f.w - abs(v) * 0.05) * barbs + n * 2.0);
-  float flow = noise(vec2(f.w * 9.0 - time * 1.6, v * 1.5 + heat * 7.0));
-  float shaft = exp(-abs(v) * 14.0) * (1.0 - s);
-  float rim = smoothstep(-px * 2.5, 0.0, f.x);
-  float side = 1.0 - 0.45 * smoothstep(0.35, 1.0, abs(v));
-  float h = heat * mix(1.0, 0.62, s) * side * (0.8 + 0.2 * barb) + shaft * 0.3 + rim * 0.5 + (n - 0.5) * 0.18 + (flow - 0.5) * 0.3;
-  h += smoothstep(0.78, 1.0, s) * 0.35;
-  return fire(h);
+float flare(vec2 v, float size) {
+  vec2 a = abs(v) / size;
+  float rays = exp(-a.x * 60.0) * exp(-a.y * 3.0) + exp(-a.y * 60.0) * exp(-a.x * 3.0);
+  return rays + exp(-length(a) * 9.0) * 1.5;
 }
 
-void layer(inout vec3 bird, inout bool inside, inout float d, vec4 f, float heat, float px, float barbs, float n) {
-  d = min(d, f.x);
-  if (f.x < 0.0) {
-    bird = paint(f, heat, px, barbs, n);
-    inside = true;
-  } else if (inside) {
-    bird *= mix(0.42, 1.0, smoothstep(0.0, 0.045, f.x));
-  }
+float crescent(vec2 l, float r) {
+  float ring = abs(length(l - vec2(0.0, r * 0.45)) - r);
+  return exp(-ring / (r * 0.12)) * smoothstep(0.1, -0.5, l.y / r) * step(length(l), r * 2.0);
+}
+
+float falling(vec2 q, float cell, float speed, float seed) {
+  vec2 g = q / cell + vec2(0.0, -time * speed);
+  vec2 id = floor(g);
+  float h = hash(id + seed);
+  if (h < 0.8) return 0.0;
+  vec2 spot = vec2(hash(id + seed + 1.3), hash(id + seed + 2.7)) * 0.6 + 0.2;
+  vec2 l = fract(g) - spot;
+  l.x += sin(time * 1.1 + h * 40.0) * 0.12;
+  float spin = time * (0.6 + h) + h * 30.0;
+  l = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * l;
+  return crescent(l, 0.2 + 0.12 * hash(id + seed + 4.4)) * (0.6 + 0.4 * sin(time * 3.0 + h * 50.0));
 }
 
 void main() {
@@ -198,112 +197,99 @@ void main() {
   vec2 q = at / size.y;
   float aspect = size.x / size.y;
   float wide = smoothstep(0.9, 1.3, aspect);
-  vec2 centre = mix(vec2(aspect * 0.5, 0.36), vec2(aspect * 0.765, 0.40), wide);
-  float unit = mix(0.15, 0.235, wide);
+  vec2 centre = mix(vec2(aspect * 0.5, 0.36), vec2(aspect * 0.77, 0.40), wide);
+  float unit = mix(0.12, 0.19, wide);
   vec2 p = (q - centre) / unit * vec2(1.0, -1.0);
   float px = scale / size.y / unit;
   float t = calm > 0.5 ? 1.0 : progress;
-  float open = smoothstep(0.30, 0.80, t);
-  float beat = sin(time * 1.2);
-  float flap = 0.055 * beat * smoothstep(0.75, 1.0, t);
-  p.y -= 0.02 * sin(time * 1.2 + 0.7);
+  float open = smoothstep(0.28, 0.80, t);
+  float flap = 0.07 * sin(time * 1.1) * smoothstep(0.75, 1.0, t);
+  p.y -= 0.025 * sin(time * 1.1 + 0.8);
   vec2 m = vec2(abs(p.x), p.y);
 
-  float n = fbm(m * 5.0 + vec2(0.0, -time * 1.1));
+  float n = fbm(m * 4.0 + vec2(time * 0.1, -time * 0.5));
   float d = 9.0;
-  vec3 bird = vec3(0.0);
-  bool inside = false;
-
-  if (m.x < 2.2 && m.y > -2.4 && m.y < 1.9) {
-    for (int j = 3; j >= 0; j--) {
+  float fingers = 9.0;
+  if (m.x < 2.9 && m.y > -2.0 && m.y < 2.0) {
+    for (int j = 0; j < 12; j++) {
+      float s = float(j) / 11.0;
+      float angle = radians(mix(-84.0, 38.0, pow(s, 0.8))) - (1.0 - open) * (1.8 * s + 0.35) + flap * (0.3 + s);
+      float len = mix(0.55, 1.05, s) * (1.0 - 0.2 * smoothstep(0.8, 1.0, s)) * mix(0.35, 1.0, open);
+      float f = feather(m, arm(s), angle, len, 0.15, 0.25, 0.6, 0.0);
+      fingers = min(fingers, f);
+    }
+    for (int j = 0; j < 8; j++) {
+      float s = float(j) / 7.0 * 0.92;
+      float angle = radians(mix(-62.0, 30.0, pow(s, 0.85))) - (1.0 - open) * (1.8 * s + 0.35) + flap * (0.3 + s);
+      d = min(d, feather(m, mix(arm(s), vec2(0.07, 0.30), 0.1), angle, mix(0.34, 0.62, s) * mix(0.4, 1.0, open), 0.3, 0.12, 0.6, 0.0));
+    }
+    for (int j = 0; j < 5; j++) {
       float i = float(j);
-      vec4 f = feather(m, vec2(0.015 * i, -0.10), radians(-90.0 + 8.0 * i), 2.05 - 0.28 * i, mix(0.026, 0.05, step(0.5, i)), 0.02 + 0.17 * i, 1.5, (0.11 - 0.015 * i) * step(0.5, i));
-      f.x += max(n - 0.3, 0.0) * 0.14 * smoothstep(0.6, 1.0, f.y);
-      layer(bird, inside, d, f, 0.8, px, 90.0, n);
+      float side = i - 2.0;
+      d = min(d, feather(p, vec2(0.02 * side, -0.08), radians(-92.0 + 9.0 * side), 1.0 + 0.1 * i, 0.08, 0.25 + 0.1 * i, 1.4, 0.06));
     }
-    for (int j = 13; j >= 0; j--) {
-      float s = float(j) / 13.0;
-      float angle = radians(mix(-84.0, 70.0, pow(s, 0.85))) - (1.0 - open) * (1.8 * s + 0.35) + flap * (0.3 + s);
-      float len = mix(0.52, 0.98, s) * (1.0 - 0.3 * smoothstep(0.82, 1.0, s)) * mix(0.35, 1.0, open);
-      vec4 f = feather(m, arm(s), angle, len, 0.085, 0.2, 0.62, 0.0);
-      f.x -= (n - 0.5) * 0.06 * f.y * f.y;
-      layer(bird, inside, d, f, 0.8 + 0.08 * s, px, 330.0, n);
-    }
-    for (int j = 10; j >= 0; j--) {
-      float s = float(j) / 10.0 * 0.9;
-      float angle = radians(mix(-76.0, 63.0, pow(s, 0.85))) - (1.0 - open) * (1.8 * s + 0.35) + flap * (0.3 + s);
-      vec4 f = feather(m, mix(arm(s), vec2(0.07, 0.32), 0.1), angle, mix(0.30, 0.46, s) * mix(0.4, 1.0, open), 0.12, 0.12, 0.62, 0.0);
-      layer(bird, inside, d, f, 0.9, px, 380.0, n);
-    }
-    for (int j = 8; j >= 0; j--) {
-      float s = float(j) / 8.0 * 0.82;
-      float angle = radians(mix(-62.0, 55.0, s)) - (1.0 - open) * (1.6 * s + 0.3) + flap * (0.3 + s);
-      vec4 f = feather(m, mix(arm(s), vec2(0.07, 0.32), 0.2), angle, mix(0.15, 0.23, s) * mix(0.5, 1.0, open), 0.2, 0.05, 0.7, 0.0);
-      layer(bird, inside, d, f, 1.0, px, 420.0, n);
-    }
-    for (int j = 2; j >= 0; j--) {
+    for (int j = 0; j < 3; j++) {
       float i = float(j);
-      vec4 f = feather(m, vec2(0.0, 0.62), radians(90.0 - 24.0 * i), 0.46 - 0.09 * i, 0.08, -0.5 * i, 0.6, 0.03);
-      f.x -= (n - 0.5) * 0.05 * f.y;
-      layer(bird, inside, d, f, 0.9, px, 330.0, n);
+      d = min(d, feather(m, vec2(0.0, 0.58), radians(92.0 - 20.0 * i), 0.24 - 0.04 * i, 0.09, -0.4 * i, 0.6, 0.02));
     }
-    vec2 b = (m - vec2(0.0, 0.12)) / vec2(0.10, 0.27);
-    float body = (length(b) - 1.0) * 0.10;
-    float neck = length(vec2(m.x / 0.05, (m.y - 0.42) / 0.13)) * 0.05 - 0.05;
-    float head = length((m - vec2(0.0, 0.56)) / vec2(0.055, 0.065)) * 0.055 - 0.055;
-    float core = min(min(body, head), neck);
-    d = min(d, core);
-    if (core < 0.0) {
-      vec2 cell = vec2(m.x * 26.0, m.y * 19.0 + floor(m.x * 26.0) * 0.5);
-      float scallop = smoothstep(0.30, 0.46, length(fract(cell) - vec2(0.5, 0.85)));
-      float glow = 1.0 - length(b) * 0.5;
-      bird = fire(0.5 + 0.45 * glow * glow - 0.14 * (1.0 - scallop) * step(m.y, 0.46) + smoothstep(-px * 3.0, 0.0, core) * 0.3 + (n - 0.5) * 0.2);
-      vec2 e = m - vec2(0.026, 0.567);
-      e = mat2(0.94, 0.34, -0.34, 0.94) * e;
-      float eye = length(e / vec2(0.022, 0.007)) - 1.0;
-      bird = mix(bird, vec3(0.20, 0.02, 0.01), smoothstep(0.3, 0.0, eye));
-      bird = mix(bird, vec3(1.0, 0.97, 0.9), smoothstep(0.2, -0.4, length((e - vec2(0.004, 0.0)) / vec2(0.006, 0.004)) - 1.0));
-      vec2 k = m - vec2(0.0, 0.53);
-      float beak = max(abs(k.x) * 3.0 + k.y * 0.75, -k.y - 0.055) - 0.016;
-      bird = mix(bird, vec3(0.30, 0.04, 0.02), smoothstep(px * 2.0, 0.0, abs(beak)) * 0.9);
-      bird = mix(bird, fire(1.08), smoothstep(0.0, -px * 2.0, beak));
-    }
+    vec2 b = (m - vec2(0.0, 0.16)) / vec2(0.12, 0.30);
+    float body = (length(b) - 1.0) * 0.12;
+    float neck = length(vec2(m.x / 0.06, (m.y - 0.44) / 0.12)) * 0.06 - 0.06;
+    float head = length(m - vec2(0.0, 0.56)) - 0.055;
+    d = min(min(d, body), min(neck, head));
   }
+  float soft = min(d, fingers) - (n - 0.5) * 0.05;
 
   float r = length(m - HEART);
-  float reach = mix(-0.2, 3.6, smoothstep(0.12, 0.8, t));
+  float reach = mix(-0.2, 3.4, smoothstep(0.12, 0.8, t));
   float wild = (fbm(m * 3.0 + time * 0.3) - 0.5) * 0.5;
-  float lit = smoothstep(reach, reach - 0.25, r + wild);
-  float near = exp(-max(d, 0.0) * 5.0);
-  float front = exp(-abs(r + wild - reach + 0.12) * 10.0) * step(t, 0.97) * near;
+  float lit = smoothstep(reach, reach - 0.3, r + wild);
 
-  float rise = max(d, 0.0);
-  float bounds = smoothstep(2.2, 1.7, m.x) * smoothstep(-2.4, -1.9, m.y) * smoothstep(1.9, 1.4, m.y);
-  float f1 = fbm(vec2(m.x * 7.0, m.y * 2.6 - time * 2.6));
-  float f2 = fbm(vec2(m.x * 13.0 + 3.0, m.y * 5.0 - time * 3.6));
-  float flameField = exp(-rise * 9.0) * (0.55 + 0.9 * f1 * f2 * 2.0) * smoothstep(-1.2, 0.4, m.y);
-  float flames = smoothstep(0.5, 0.9, flameField) * step(0.0, d) * bounds;
-  float inner = smoothstep(0.85, 1.25, flameField) * step(0.0, d);
-  float halo = exp(-rise * 4.0) * bounds;
+  float away = max(soft, 0.0);
+  float bounds = smoothstep(2.9, 2.4, m.x) * smoothstep(-2.0, -1.5, m.y) * smoothstep(2.0, 1.5, m.y);
+  float bloom = (0.7 * exp(-away * 22.0) + 0.38 * exp(-away * 6.0) + 0.16 * exp(-away * 1.8)) * bounds;
+  float inside = smoothstep(px * 2.0, -px * 2.0, soft);
+  float depth = smoothstep(0.0, -0.10, soft);
+  float seam = smoothstep(0.0, 0.025, d) * smoothstep(px * 2.0, -px * 2.0, fingers) * 0.18;
+  float hot = fbm(m * 2.6 + vec2(time * 0.12, -time * 0.22));
+  float spots = 0.0;
+  for (int k = 0; k < 4; k++) {
+    float i = float(k);
+    vec2 c = vec2(0.4 + 0.38 * i, 0.5 + 0.1 * i + 0.06 * sin(time * 0.7 + i * 2.0));
+    spots += exp(-length(m - c) * 7.0) * (0.6 + 0.4 * sin(time * 1.3 + i * 1.7));
+  }
+  spots += exp(-length((m - vec2(0.0, 0.2)) / vec2(0.5, 0.7)) * 3.0);
+  float level = 0.62 + 0.25 * depth + 0.4 * (hot - 0.45) + 0.45 * spots - seam;
 
-  vec3 world = vec3(0.012, 0.006, 0.007) + vec3(0.40, 0.06, 0.03) * 0.10 * exp(-r * 0.8);
-  vec2 drift = q * vec2(34.0, 20.0) + vec2(sin(q.y * 9.0 + time) * 0.4, time * 2.0);
-  vec2 id = floor(drift);
-  vec2 spot = vec2(hash(id), hash(id + 3.7));
-  float ember = exp(-length((fract(drift) - spot) * vec2(1.0, 0.55)) * 30.0) * step(0.78, hash(id + 9.1)) * (0.5 + 0.5 * sin(time * 7.0 + hash(id) * 30.0));
+  vec3 sky = mix(vec3(0.010, 0.014, 0.034), vec3(0.020, 0.026, 0.060), smoothstep(1.0, 0.0, q.y));
+  vec2 sg = at / 3.0;
+  vec2 sid = floor(sg / 9.0);
+  float star = step(0.93, hash(sid)) * exp(-length(fract(sg / 9.0) - vec2(hash(sid + 1.1), hash(sid + 2.2))) * 40.0) * (0.4 + 0.6 * sin(time * 2.0 + hash(sid) * 60.0));
+  vec3 color = sky + vec3(0.7, 0.8, 1.0) * star * 0.5;
 
-  vec3 color = world + fire(0.9) * ember * (0.25 + 1.6 * exp(-r * 0.6)) * lit;
-  color += fire(0.5) * halo * 0.16 * lit;
-  float heart = exp(-length((m - vec2(0.0, 0.2)) / vec2(0.6, 0.9)) * 2.2);
-  color += mix(fire(0.4), fire(0.85), inner) * flames * 0.85 * lit;
-  if (inside || d < 0.0) color = mix(color, bird, lit);
-  color += fire(0.85) * heart * 0.28 * lit;
-  color += fire(1.05) * front * 1.1 * smoothstep(0.0, 0.3, reach);
-  float flare = exp(-pow((t - 0.82) / 0.05, 2.0)) * (1.0 - calm);
-  color += fire(0.95) * flare * (halo * 0.7 + 0.05);
+  vec2 shed = (q - centre) / unit;
+  float near = exp(-length((shed - vec2(0.0, 0.5)) / vec2(2.0, 1.3)) * 2.2);
+  float drift = falling(q, 0.05, 0.6, 0.0) + falling(q + 0.37, 0.075, 0.45, 9.0) * 1.3;
+  color += light(1.05) * drift * near * lit * 2.4;
 
-  color *= mix(0.55, 0.92, wide);
-  color *= 1.0 - 0.35 * smoothstep(0.5, 1.2, length((q - vec2(aspect, 1.0) * 0.5) * vec2(0.8, 1.0)));
+  color += light(0.55) * bloom * lit;
+  color = mix(color, light(level), inside * lit);
+  color += light(1.1) * spots * inside * lit * 0.15;
+
+  for (int k = 0; k < 4; k++) {
+    float i = float(k);
+    vec2 c = vec2(2.12 - 0.08 * i, 1.24 - 0.3 * i) + vec2(0.0, flap * i);
+    float twinkle = 0.55 + 0.45 * sin(time * 2.3 + i * 2.1);
+    color += light(1.2) * flare(m - c, 0.9) * twinkle * 0.45 * lit * open;
+  }
+
+  float front = exp(-abs(r + wild - reach + 0.12) * 9.0) * step(t, 0.97) * exp(-away * 4.0);
+  color += light(1.2) * front * smoothstep(0.0, 0.3, reach);
+  float burst = exp(-pow((t - 0.82) / 0.05, 2.0)) * (1.0 - calm);
+  color += light(1.0) * burst * (bloom * 0.9 + 0.05);
+
+  color *= mix(0.6, 0.95, wide);
+  color *= 1.0 - 0.3 * smoothstep(0.5, 1.2, length((q - vec2(aspect, 1.0) * 0.5) * vec2(0.8, 1.0)));
 
   vec3 old = pick(before, gl_FragCoord.xy / size).rgb;
   float gone = calm > 0.5 ? progress : smoothstep(0.0, 0.22, t);
