@@ -140,38 +140,90 @@ float ridge(float x, float seed) {
   return tall * 0.58 + mid * 0.27 + rough * 0.15;
 }
 
+float strata(vec2 p, float t) {
+  vec2 warp = vec2(layers(p * 0.6 + vec2(t * 0.6, 1.7)), layers(p * 0.6 + vec2(4.3, -t * 0.4)));
+  return layers(p + warp * 1.3 + vec2(t, 0.0));
+}
+
+float bird(vec2 p, float span, float beat) {
+  float lift = (0.35 + 0.45 * sin(beat)) * span;
+  float wing = abs(p.y + lift * pow(abs(p.x) / span, 1.4) - lift * 0.3);
+  return smoothstep(span * 0.22, 0.0, wing) * step(abs(p.x), span);
+}
+
 void main() {
   vec2 at = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
   vec2 uv = at / size;
   float aspect = size.x / size.y;
   float x = (uv.x - 0.5) * aspect;
   float narrow = smoothstep(1.1, 0.7, aspect);
-
-  vec3 color = mix(vec3(0.034, 0.034, 0.044), vec3(0.25, 0.045, 0.055), smoothstep(0.02, 0.66, uv.y));
-  color *= 0.9 + 0.2 * layers(vec2(x * 1.3 - time * 0.008, uv.y * 4.0));
+  float px = 1.0 / size.y;
+  vec2 here = vec2(x, uv.y);
 
   vec2 sun = vec2(mix(0.275, 0.22, narrow) * aspect, mix(0.335, 0.40, narrow)) + pointer * vec2(-0.010, -0.006);
   float radius = mix(0.185, 0.115, narrow);
-  float away = length(vec2(x, uv.y) - sun);
-  color += vec3(0.52, 0.07, 0.06) * exp(-max(away - radius, 0.0) * 5.2) * 0.62;
-  float disc = smoothstep(radius + 0.0022, radius - 0.0022, away + (noise(vec2(x, uv.y) * 260.0) - 0.5) * 0.0016);
-  vec3 fire = mix(vec3(0.98, 0.33, 0.22), vec3(0.70, 0.06, 0.10), smoothstep(sun.y - radius, sun.y + radius, uv.y));
-  fire *= 0.93 + 0.14 * noise(vec2(x * 9.0, uv.y * 130.0));
+  vec2 toward = here - sun;
+  float away = length(toward);
+  float near = exp(-max(away - radius, 0.0) * 3.2);
+
+  vec3 color = mix(vec3(0.020, 0.018, 0.030), vec3(0.14, 0.026, 0.038), smoothstep(0.0, 0.45, uv.y));
+  color = mix(color, vec3(0.34, 0.055, 0.060), smoothstep(0.38, 0.68, uv.y));
+  color += vec3(0.55, 0.08, 0.06) * exp(-max(away - radius, 0.0) * 5.0) * (0.6 + 0.05 * sin(time * 0.7));
+  color += vec3(0.30, 0.05, 0.04) * exp(-away * 1.6) * 0.35;
+
+  float angle = atan(toward.y, toward.x);
+  float rays = noise(vec2(angle * 7.0 + time * 0.04, 1.0)) * noise(vec2(angle * 13.0 - time * 0.03, 4.0));
+  color += vec3(0.6, 0.12, 0.08) * pow(rays, 1.5) * exp(-max(away - radius, 0.0) * 2.4) * 0.22 * step(radius, away);
+
+  float edge = radius + (noise(vec2(angle * 12.0, time * 0.8)) - 0.5) * 0.0025;
+  float disc = smoothstep(edge + px * 1.5, edge - px * 1.5, away);
+  float limb = away / radius;
+  vec3 fire = mix(vec3(1.0, 0.46, 0.30), vec3(0.78, 0.09, 0.10), smoothstep(sun.y - radius, sun.y + radius, uv.y));
+  fire *= 1.06 - 0.32 * limb * limb;
+  fire *= 0.94 + 0.12 * noise(vec2(x * 7.0 + time * 0.05, uv.y * 120.0));
+  float bands = smoothstep(0.5, 0.78, layers(vec2(x * 2.4 - time * 0.035, uv.y * 55.0)));
+  fire = mix(fire, vec3(0.42, 0.05, 0.07), bands * 0.45 * smoothstep(sun.y - radius * 0.3, sun.y + radius, uv.y));
   color = mix(color, fire, disc);
-  float veil = smoothstep(0.52, 0.80, layers(vec2(x * 1.5 - time * 0.022, uv.y * 13.0)));
-  color = mix(color, vec3(0.20, 0.045, 0.058), veil * 0.62 * smoothstep(sun.y - radius * 0.5, sun.y + radius, uv.y));
+
+  float drift = time * 0.022;
+  float cloud = strata(vec2(x * 1.3, uv.y * 7.5), drift);
+  float body = smoothstep(0.52, 0.66, cloud) * smoothstep(0.03, 0.14, uv.y) * smoothstep(0.64, 0.40, uv.y);
+  float rim = smoothstep(0.52, 0.58, cloud) - smoothstep(0.58, 0.72, cloud);
+  vec3 shade = mix(vec3(0.045, 0.012, 0.020), vec3(0.12, 0.025, 0.035), smoothstep(0.1, 0.6, uv.y));
+  vec3 cloudColor = shade + vec3(0.95, 0.26, 0.16) * (rim * 0.9 + 0.25) * near * 0.8;
+  color = mix(color, cloudColor, body * mix(0.85, 0.3, disc));
+  float wisp = smoothstep(0.55, 0.85, layers(vec2(x * 3.0 - time * 0.05, uv.y * 30.0))) * smoothstep(0.2, 0.36, uv.y) * smoothstep(0.62, 0.4, uv.y);
+  color = mix(color, vec3(0.30, 0.05, 0.06) + vec3(0.6, 0.14, 0.08) * near, wisp * mix(0.35, 0.15, disc));
+
+  for (int k = 0; k < 6; k++) {
+    float i = float(k);
+    float run = fract(time * 0.011 + 0.45 + i * 0.013 + floor(i / 3.0) * 0.004);
+    vec2 spot = vec2(mix(-0.62, 0.62, run) * aspect + i * 0.028 - 0.07, 0.235 + 0.018 * i - 0.012 * floor(i / 2.0) + 0.006 * sin(time * 0.5 + i));
+    float span = 0.0095 - i * 0.0005;
+    color = mix(color, vec3(0.035, 0.012, 0.016), bird(here - spot, span, time * 7.0 + i * 1.9) * 0.9);
+  }
 
   for (int index = 0; index < 4; index++) {
     float depth = float(index);
     float crest = 0.60 + depth * 0.115 - ridge(x * (1.5 + depth * 0.35) + depth * 13.7 + pointer.x * 0.018 * (depth + 1.0), depth * 5.0 + 2.0) * (0.27 - depth * 0.028);
     float below = uv.y - crest;
+    float mist = layers(vec2(x * 2.0 - time * (0.035 + depth * 0.018) + depth * 9.0, uv.y * 9.0 + depth * 4.0 - time * 0.01));
+    float bank = smoothstep(0.35, 0.8, mist) * smoothstep(-0.09, 0.0, below) * smoothstep(0.06, -0.02, below);
+    color = mix(color, vec3(0.27, 0.06, 0.068) + vec3(0.35, 0.07, 0.05) * near, bank * (0.42 - depth * 0.07));
     if (below < -0.004) continue;
     vec3 stone = mix(vec3(0.150, 0.040, 0.050), vec3(0.030, 0.027, 0.034), depth / 3.0);
-    float fog = smoothstep(0.02, 0.19, below) * (0.35 + 0.85 * layers(vec2(x * 1.7 - time * (0.014 + depth * 0.007) + depth * 9.0, uv.y * 6.5)));
+    float fog = smoothstep(0.02, 0.19, below) * (0.35 + 0.85 * layers(vec2(x * 1.7 - time * (0.03 + depth * 0.015) + depth * 9.0, uv.y * 6.5)));
     stone = mix(stone, vec3(0.185, 0.052, 0.062), clamp(fog, 0.0, 1.0) * (0.72 - depth * 0.19));
     stone *= 0.9 + 0.2 * noise(vec2(x * 22.0, uv.y * 60.0 + depth * 17.0));
+    float lit = exp(-below / 0.005) * exp(-abs(x - sun.x) * 1.4) * (1.0 - depth * 0.28);
+    stone += vec3(0.75, 0.15, 0.10) * lit * 0.55;
     color = mix(color, stone, smoothstep(0.0, 0.0028, below));
   }
+
+  vec2 ash = here * vec2(26.0, 16.0) + vec2(sin(uv.y * 8.0 + time * 0.4) * 0.5, time * 0.35);
+  vec2 id = floor(ash);
+  float speck = exp(-length(fract(ash) - vec2(hash(id), hash(id + 3.1)) * 0.8 - 0.1) * 55.0) * step(0.86, hash(id + 7.7));
+  color += vec3(1.0, 0.36, 0.2) * speck * (0.25 + 0.25 * sin(time * 2.0 + hash(id) * 40.0)) * smoothstep(0.3, 0.9, uv.y);
 
   color *= 1.0 - 0.45 * smoothstep(0.55, 1.15, length((uv - vec2(0.56, 0.48)) * vec2(1.15, 1.0)) * 1.35);
   finish(mix(pick(before, gl_FragCoord.xy / size).rgb, color, smoothstep(0.0, 1.0, progress)));
