@@ -126,55 +126,88 @@ void main() {
   finish(color);
 }`;
 
-const DUSK = `${SCENE}
+const CUT = `${SCENE}
 uniform sampler2D before;
+uniform float calm;
 
-float layers(vec2 p) {
-  return noise(p) * 0.55 + noise(p * 2.1 + 5.0) * 0.28 + noise(p * 4.7 + 11.0) * 0.17;
-}
+const vec3 STEEL = vec3(0.42, 0.70, 1.0);
+const vec3 FROST = vec3(0.86, 0.94, 1.0);
 
-float ridge(float x, float seed) {
-  float tall = 1.0 - abs(2.0 * noise(vec2(x, seed)) - 1.0);
-  float mid = 1.0 - abs(2.0 * noise(vec2(x * 2.3 + 4.0, seed + 3.0)) - 1.0);
-  float rough = noise(vec2(x * 9.0, seed + 7.0)) * 0.6 + noise(vec2(x * 27.0, seed + 9.0)) * 0.28 + noise(vec2(x * 80.0, seed + 13.0)) * 0.12;
-  return tall * 0.58 + mid * 0.27 + rough * 0.15;
+vec3 world(vec2 q) {
+  float r = length(q - vec2(0.28, -0.04));
+  vec3 color = mix(vec3(0.008, 0.011, 0.020), vec3(0.026, 0.044, 0.082), exp(-r * 1.7));
+  color += STEEL * 0.05 * exp(-r * 4.5);
+  color += STEEL * 0.05 * exp(-abs(r - 0.36) * 120.0) + STEEL * 0.025 * exp(-abs(r - 0.44) * 260.0);
+  float grain = noise(vec2(dot(q, vec2(0.80, 0.60)) * 2.6, dot(q, vec2(-0.60, 0.80)) * 46.0));
+  return color * (0.82 + 0.36 * grain);
 }
 
 void main() {
   vec2 at = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y);
-  vec2 uv = at / size;
-  float aspect = size.x / size.y;
-  float x = (uv.x - 0.5) * aspect;
-  float narrow = smoothstep(1.1, 0.7, aspect);
+  vec2 p = (at - size * 0.5) / size.y;
+  float pixel = scale / size.y;
+  float reach = 0.5 * length(vec2(size.x / size.y, 1.0)) + 0.05;
+  float t = calm > 0.5 ? 1.0 : progress;
 
-  vec3 color = mix(vec3(0.034, 0.034, 0.044), vec3(0.25, 0.045, 0.055), smoothstep(0.02, 0.66, uv.y));
-  color *= 0.9 + 0.2 * layers(vec2(x * 1.3 - time * 0.008, uv.y * 4.0));
+  float sig = 0.0;
+  vec2 apart = vec2(0.0);
+  float crack = 9.0;
+  vec3 light = vec3(0.0);
 
-  vec2 sun = vec2(mix(0.275, 0.22, narrow) * aspect, mix(0.335, 0.40, narrow)) + pointer * vec2(-0.010, -0.006);
-  float radius = mix(0.185, 0.115, narrow);
-  float away = length(vec2(x, uv.y) - sun);
-  color += vec3(0.52, 0.07, 0.06) * exp(-max(away - radius, 0.0) * 5.2) * 0.62;
-  float disc = smoothstep(radius + 0.0022, radius - 0.0022, away + (noise(vec2(x, uv.y) * 260.0) - 0.5) * 0.0016);
-  vec3 fire = mix(vec3(0.98, 0.33, 0.22), vec3(0.70, 0.06, 0.10), smoothstep(sun.y - radius, sun.y + radius, uv.y));
-  fire *= 0.93 + 0.14 * noise(vec2(x * 9.0, uv.y * 130.0));
-  color = mix(color, fire, disc);
-  float veil = smoothstep(0.52, 0.80, layers(vec2(x * 1.5 - time * 0.022, uv.y * 13.0)));
-  color = mix(color, vec3(0.20, 0.045, 0.058), veil * 0.62 * smoothstep(sun.y - radius * 0.5, sun.y + radius, uv.y));
+  for (int index = 0; index < 13; index++) {
+    float i = float(index);
+    vec2 centre = (vec2(hash(vec2(i, 1.3)), hash(vec2(i, 7.9))) - 0.5) * vec2(size.x / size.y * 0.95, 0.75);
+    float angle = (hash(vec2(i, 4.1)) - 0.5) * 2.7;
+    vec2 along = vec2(cos(angle), sin(angle));
+    vec2 across = vec2(-along.y, along.x);
+    float run = dot(p - centre, along) * (hash(vec2(i, 9.2)) > 0.5 ? 1.0 : -1.0);
+    float d = dot(p - centre, across) - (hash(vec2(i, 3.7)) - 0.5) * 0.32 * run * run;
+    sig = sig * 2.0 + step(0.0, d);
+    apart += across * sign(d) * (0.5 + hash(vec2(i, 2.2)));
+    crack = min(crack, abs(d));
 
-  for (int index = 0; index < 4; index++) {
-    float depth = float(index);
-    float crest = 0.60 + depth * 0.115 - ridge(x * (1.5 + depth * 0.35) + depth * 13.7 + pointer.x * 0.018 * (depth + 1.0), depth * 5.0 + 2.0) * (0.27 - depth * 0.028);
-    float below = uv.y - crest;
-    if (below < -0.004) continue;
-    vec3 stone = mix(vec3(0.150, 0.040, 0.050), vec3(0.030, 0.027, 0.034), depth / 3.0);
-    float fog = smoothstep(0.02, 0.19, below) * (0.35 + 0.85 * layers(vec2(x * 1.7 - time * (0.014 + depth * 0.007) + depth * 9.0, uv.y * 6.5)));
-    stone = mix(stone, vec3(0.185, 0.052, 0.062), clamp(fog, 0.0, 1.0) * (0.72 - depth * 0.19));
-    stone *= 0.9 + 0.2 * noise(vec2(x * 22.0, uv.y * 60.0 + depth * 17.0));
-    color = mix(color, stone, smoothstep(0.0, 0.0028, below));
+    float begin = 0.07 + i * 0.027;
+    float drawn = clamp((t - begin) / 0.065, 0.0, 1.0);
+    if (drawn <= 0.0) continue;
+    float head = mix(-reach, reach, 1.0 - pow(1.0 - drawn, 3.0));
+    float visible = step(run, head);
+    float taper = clamp(1.0 - pow(run / reach, 2.0), 0.0, 1.0);
+    float fresh = 1.0 - smoothstep(0.0, 0.10, t - begin - 0.065);
+    float core = exp(-pow(d / (pixel * (0.55 + 1.8 * taper * taper * (0.35 + fresh))), 2.0));
+    float glow = exp(-abs(d) / (pixel * (3.0 + 9.0 * fresh))) * taper * taper;
+    float tip = drawn < 1.0 ? exp(-length(vec2(run - head, d * 3.0)) / (pixel * 26.0)) : 0.0;
+    float sweep = fract(time * 0.07 + hash(vec2(i, 5.5)) * 9.0);
+    float glint = exp(-pow((run - mix(-reach, reach, sweep)) / 0.07, 2.0)) * exp(-abs(d) / (pixel * 5.0)) * step(0.5, hash(vec2(i, 6.6))) * smoothstep(0.7, 1.0, t);
+    light += visible * (FROST * core * (0.26 + 1.1 * fresh) + STEEL * glow * (0.05 + 0.35 * fresh)) + FROST * tip * 1.6 + FROST * glint * 0.55;
   }
 
-  color *= 1.0 - 0.45 * smoothstep(0.55, 1.15, length((uv - vec2(0.56, 0.48)) * vec2(1.15, 1.0)) * 1.35);
-  finish(mix(pick(before, gl_FragCoord.xy / size).rgb, color, smoothstep(0.0, 1.0, progress)));
+  float pane = hash(vec2(sig, 3.1));
+  float settle = smoothstep(0.50, 0.75, t);
+  vec2 shift = apart * 0.0016 * settle + pointer * (pane - 0.5) * 0.022 * settle;
+  vec3 color = world(p - shift);
+  float facet = dot(p, normalize(vec2(hash(vec2(sig, 8.4)), hash(vec2(sig, 1.9))) - 0.5));
+  color *= 0.62 + 0.80 * pane + facet * 0.55;
+  color += STEEL * 0.030 * smoothstep(0.72, 1.0, pane);
+  color *= 1.0 - 0.7 * exp(-crack / (pixel * 2.2)) * settle;
+
+  vec3 old = pick(before, gl_FragCoord.xy / size).rgb;
+  if (calm < 0.5) {
+    float fall = smoothstep(0.53, 0.92, t);
+    vec2 drop = normalize(apart + 0.0001) * (0.012 * step(0.53, t) + 0.12 * pow(fall, 1.6)) * (0.6 + pane) + vec2(0.0, 0.55) * fall * fall * (0.5 + pane);
+    vec2 from = (at / size.y - drop) * size.y / size;
+    vec3 frozen = pick(before, vec2(from.x, 1.0 - from.y)).rgb;
+    float grey = dot(frozen, vec3(0.3, 0.59, 0.11));
+    frozen = mix(frozen, vec3(grey) * vec3(0.55, 0.74, 1.0), smoothstep(0.0, 0.12, t) * 0.85);
+    float kept = 1.0 - smoothstep(0.62 + pane * 0.14, 0.82 + pane * 0.16, t);
+    color = mix(color, frozen, kept);
+  }
+
+  color += light;
+  float flash = exp(-pow((t - 0.525) / 0.012, 2.0)) * (1.0 - calm);
+  color = mix(color, FROST * 0.8 - color * 0.85, flash * 0.6);
+  color *= 1.0 - 0.35 * smoothstep(0.5, 1.2, length(p * vec2(0.8, 1.0)));
+
+  finish(calm > 0.5 ? mix(old, color, progress) : color);
 }`;
 
 const SHATTER = `${SCENE}
@@ -329,7 +362,8 @@ void main() {
 const IDLE = 15;
 const ARRIVAL = 1700;
 const DEPARTURE = 900;
-const SUNSET = -2;
+const SLASHED = -2;
+const SEVER = 2400;
 
 const ease = (x) => 1 - (1 - x) ** 1.7;
 
@@ -368,8 +402,8 @@ function createScene(canvas, plate, sources, calm) {
   const still = build(STILL);
   const shatter = build(SHATTER);
   const paint = build(PAINT);
-  const dusk = build(DUSK);
-  if (!still || !shatter || !paint || !dusk) return null;
+  const cut = build(CUT);
+  if (!still || !shatter || !paint || !cut) return null;
 
   function texture() {
     const made = gl.createTexture();
@@ -432,7 +466,7 @@ function createScene(canvas, plate, sources, calm) {
     const progress = Math.min((now - started) / length, 1);
     const item = items[current];
     const change = glass ? shatter : paint;
-    const { program, at } = current === SUNSET ? dusk : progress < 1 ? change : still;
+    const { program, at } = current === SLASHED ? cut : progress < 1 ? change : still;
     gl.useProgram(program);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, item ? item.art : blank);
@@ -475,7 +509,7 @@ function createScene(canvas, plate, sources, calm) {
     left = current;
     current = index;
     started = now;
-    length = calm.matches ? 300 : quick ? 420 : glass ? 1500 : index >= 0 ? ARRIVAL : DEPARTURE;
+    length = calm.matches ? 300 : quick ? 420 : glass ? 1500 : index === SLASHED ? SEVER : index >= 0 ? ARRIVAL : DEPARTURE;
     sharpen(index);
     clearTimeout(settled);
     settled = setTimeout(() => {
@@ -492,7 +526,7 @@ function createScene(canvas, plate, sources, calm) {
   }, { passive: true });
 
   resize();
-  for (const { program } of [shatter, paint, dusk]) {
+  for (const { program } of [shatter, paint, cut]) {
     gl.useProgram(program);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

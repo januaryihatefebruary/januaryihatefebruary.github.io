@@ -203,8 +203,8 @@ function setActive(index) {
   const game = index - FIRST_GAME;
   const inGames = game in GAMES;
   document.body.classList.toggle("in-games", inGames);
-  scene.show(inGames ? game : index === last ? SUNSET : -1, forward, quick);
-  film.show(game, forward);
+  scene.show(inGames ? game : index === last ? SLASHED : -1, forward, quick);
+  film.show(game, forward, index === 1 ? seen - FIRST_GAME : -1);
 
   if (inGames) seen = index;
   const section = sectionOf(index);

@@ -1,12 +1,11 @@
 const YOUTUBE = "https://www.youtube-nocookie.com";
-const ARRIVE = 250;
-const AHEAD = 1000;
+const AHEAD = 600;
 const CLEAN = 3600;
 const RUNUP = 3;
-const SHOWN = 8000;
+const SHOWN = 22000;
 const FADE = 1500;
-const REST = 5000;
-const REWIND = 14000;
+const REST = 4000;
+const REWIND = 30000;
 const VOLUME = 20;
 const SWELL = 1200;
 const HUSH = 450;
@@ -157,18 +156,27 @@ function createFilm(plate, clips, calm) {
     if (index === current) roll(player);
   });
 
-  function show(index, forward) {
+  const around = (index, step) => (index + step + clips.length) % clips.length;
+
+  function show(index, forward, near = -1) {
     timers.forEach(clearTimeout);
     timers = [];
     current = index;
-    [...players.keys()].filter((at) => at !== index).forEach(drop);
+    const playing = index in clips;
+    const kept = playing ? [index, around(index, 1), around(index, -1)] : [near];
+    [...players.keys()].filter((at) => !kept.includes(at)).forEach(drop);
     button.hidden = !clips[index] || calm.matches || navigator.connection?.saveData === true;
     tune();
     if (calm.matches || navigator.connection?.saveData) return;
+    if (!playing) {
+      later(() => prepare(near), AHEAD);
+      return;
+    }
     const player = players.get(index);
     if (player?.since) roll(player);
-    later(() => prepare(index), ARRIVE);
-    later(() => prepare(index + (forward ? 1 : -1)), AHEAD);
+    prepare(index);
+    later(() => prepare(around(index, forward ? 1 : -1)), AHEAD);
+    later(() => prepare(around(index, forward ? -1 : 1)), AHEAD * 3);
   }
 
   button.addEventListener("click", () => {
